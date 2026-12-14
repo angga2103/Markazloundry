@@ -278,9 +278,9 @@ export function PosView({
   };
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className={items.length > 0 ? 'pb-24 md:pb-6' : 'pb-6'}>
       {editingOrder && (
-        <div className="flex items-center justify-between rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-4 py-3">
+        <div className="mb-4 flex items-center justify-between rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-4 py-3">
           <div>
             <p className="text-xs font-bold uppercase text-amber-700 dark:text-amber-300">Mode Edit Order</p>
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -293,325 +293,370 @@ export function PosView({
               onCancelEdit();
               resetForm();
             }}
-            className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200"
+            className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 shrink-0"
           >
             Batal Edit
           </button>
         </div>
       )}
 
-      {/* 1. Customer Card */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">1. Data Pelanggan</h2>
-          {customerId && (
-            <button
-              type="button"
-              onClick={() => {
-                setCustomerId('');
-                setCustomerName('');
-                setCustomerPhone('');
-              }}
-              className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1"
-            >
-              <UserCheck className="w-3.5 h-3.5" /> Ganti Pelanggan
-            </button>
-          )}
-        </div>
-
-        <div className="relative">
-          <input
-            type="text"
-            value={customerName}
-            onFocus={() => setShowSuggestions(true)}
-            onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
-            onChange={(e) => {
-              setCustomerName(e.target.value);
-              if (customerId) setCustomerId('');
-              setShowSuggestions(true);
-            }}
-            placeholder="Nama Pelanggan (ketik untuk cari pelanggan lama)"
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-
-          {showSuggestions && customerSuggestions.length > 0 && (
-            <div className="absolute left-0 right-0 mt-1 z-30 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
-              {customerSuggestions.map((c) => (
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        {/* LEFT: Customer + Service Catalog */}
+        <div className="md:col-span-7 space-y-4">
+          {/* 1. Customer Card */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">1. Data Pelanggan</h2>
+              {customerId && (
                 <button
-                  key={c.id}
                   type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    setCustomerId(c.id);
-                    setCustomerName(c.name);
-                    setCustomerPhone(c.phone);
-                    setShowSuggestions(false);
+                  onClick={() => {
+                    setCustomerId('');
+                    setCustomerName('');
+                    setCustomerPhone('');
                   }}
-                  className="w-full text-left px-3.5 py-2.5 text-sm hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center justify-between border-b last:border-b-0 border-slate-100 dark:border-slate-700"
+                  className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold inline-flex items-center gap-1 shrink-0"
                 >
-                  <span className="font-semibold text-slate-900 dark:text-white">{c.name}</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-300">{c.phone || 'Tanpa WA'}</span>
+                  <UserCheck className="w-3.5 h-3.5" /> Ganti
                 </button>
-              ))}
+              )}
             </div>
-          )}
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
-            type="tel"
-            value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
-            placeholder="No. WhatsApp (08...)"
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-              Tgl Masuk
-            </label>
-            <input
-              type="datetime-local"
-              value={createdAt}
-              onChange={(e) => setCreatedAt(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-              Estimasi Selesai
-            </label>
-            <input
-              type="date"
-              value={dueAt}
-              onChange={(e) => setDueAt(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-        </div>
-      </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="relative">
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                  Nama Pelanggan *
+                </label>
+                <input
+                  type="text"
+                  value={customerName}
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
+                  onChange={(e) => {
+                    setCustomerName(e.target.value);
+                    if (customerId) setCustomerId('');
+                    setShowSuggestions(true);
+                  }}
+                  placeholder="Ketik nama pelanggan..."
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
 
-      {/* 2. Tap-to-Add Services Grid */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">2. Pilih Layanan (Ketuk untuk Tambah)</h2>
-          <button
-            type="button"
-            onClick={handleAddCustomItem}
-            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" /> Item Kustom
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          {activeServices.map((svc) => {
-            const inCart = items.find((i) => i.serviceId === svc.id || i.name === svc.name);
-            return (
-              <button
-                key={svc.id}
-                type="button"
-                onClick={() => handleAddService(svc)}
-                className={`relative text-left p-3 rounded-xl border transition active:scale-[0.98] ${
-                  inCart
-                    ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 dark:border-indigo-500'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-indigo-300'
-                }`}
-              >
-                {inCart && (
-                  <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
-                    {inCart.qty} {inCart.unit}
-                  </span>
+                {showSuggestions && customerSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 mt-1 z-30 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
+                    {customerSuggestions.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setCustomerId(c.id);
+                          setCustomerName(c.name);
+                          setCustomerPhone(c.phone);
+                          setShowSuggestions(false);
+                        }}
+                        className="w-full text-left px-3.5 py-2.5 text-sm hover:bg-indigo-50 dark:hover:bg-slate-700 flex items-center justify-between border-b last:border-b-0 border-slate-100 dark:border-slate-700"
+                      >
+                        <span className="font-semibold text-slate-900 dark:text-white">{c.name}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-300">{c.phone || 'Tanpa WA'}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
-                <p className="font-semibold text-xs text-slate-900 dark:text-white pr-10 line-clamp-2">
-                  {svc.name}
-                </p>
-                <p className="mt-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                  {formatCurrency(svc.price)} <span className="font-normal text-slate-500">/{svc.unit}</span>
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              </div>
 
-      {/* 3. Cart Items & Adjustments */}
-      {items.length > 0 && (
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            3. Keranjang Layanan ({items.length})
-          </h2>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                  No. WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Contoh: 08123456789"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
 
-          <div className="space-y-2.5">
-            {items.map((item, idx) => (
-              <div
-                key={`${item.name}_${idx}`}
-                className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3 space-y-2"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                  Tanggal Masuk
+                </label>
+                <input
+                  type="datetime-local"
+                  value={createdAt}
+                  onChange={(e) => setCreatedAt(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                  Estimasi Selesai
+                </label>
+                <input
+                  type="date"
+                  value={dueAt}
+                  onChange={(e) => setDueAt(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Tap-to-Add Services Grid */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                2. Pilih Layanan
+              </h2>
+              <button
+                type="button"
+                onClick={handleAddCustomItem}
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-xs font-bold text-indigo-600 dark:text-indigo-400"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <input
-                    type="text"
-                    value={item.name}
-                    onChange={(e) => updateItem(idx, { name: e.target.value })}
-                    className="flex-1 bg-transparent font-semibold text-sm text-slate-900 dark:text-white focus:outline-none border-b border-transparent focus:border-indigo-500"
-                  />
+                <Plus className="w-3.5 h-3.5" /> Item Kustom
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {activeServices.map((svc) => {
+                const inCart = items.find((i) => i.serviceId === svc.id || i.name === svc.name);
+                return (
                   <button
+                    key={svc.id}
                     type="button"
-                    onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                    className="p-1.5 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-lg"
-                    aria-label="Hapus layanan"
+                    onClick={() => handleAddService(svc)}
+                    className={`relative text-left p-3 rounded-xl border transition active:scale-[0.98] flex flex-col justify-between min-h-[78px] ${
+                      inCart
+                        ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 dark:border-indigo-500'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-indigo-300'
+                    }`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    {inCart && (
+                      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                        {inCart.qty} {inCart.unit}
+                      </span>
+                    )}
+                    <p className="font-semibold text-xs text-slate-900 dark:text-white pr-8 line-clamp-2 leading-snug">
+                      {svc.name}
+                    </p>
+                    <p className="mt-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                      {formatCurrency(svc.price)} <span className="font-normal text-slate-500">/{svc.unit}</span>
+                    </p>
                   </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT: Cart & Inline Checkout Summary */}
+        <div className="md:col-span-5 space-y-4">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                3. Keranjang ({items.length})
+              </h2>
+              {items.length > 0 && (
+                <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                  {formatCurrency(totals.total)}
+                </span>
+              )}
+            </div>
+
+            {items.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
+                Ketuk kartu layanan untuk menambahkan ke keranjang.
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2.5">
+                  {items.map((item, idx) => (
+                    <div
+                      key={`${item.name}_${idx}`}
+                      className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <input
+                          type="text"
+                          value={item.name}
+                          onChange={(e) => updateItem(idx, { name: e.target.value })}
+                          className="flex-1 min-w-0 bg-transparent font-semibold text-sm text-slate-900 dark:text-white focus:outline-none border-b border-transparent focus:border-indigo-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1.5 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-lg shrink-0"
+                          aria-label="Hapus layanan"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => stepQty(idx, -1)}
+                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 flex items-center justify-center active:scale-95"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            value={item.qty || ''}
+                            onChange={(e) => updateItem(idx, { qty: parseFloat(e.target.value) || 0 })}
+                            className="w-14 text-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-1 text-sm font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => stepQty(idx, 1)}
+                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 flex items-center justify-center active:scale-95"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          <select
+                            value={item.unit}
+                            onChange={(e) => updateItem(idx, { unit: e.target.value as ServiceUnit })}
+                            className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold"
+                          >
+                            <option value="Kg">Kg</option>
+                            <option value="Pcs">Pcs</option>
+                            <option value="m²">m²</option>
+                            <option value="Paket">Paket</option>
+                          </select>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center text-xs text-slate-500">
+                            <span>@</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={item.price || ''}
+                              onChange={(e) => updateItem(idx, { price: parseInt(e.target.value, 10) || 0 })}
+                              className="w-20 ml-1 text-right rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold text-slate-900 dark:text-white"
+                            />
+                          </div>
+                          <span className="font-bold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">
+                            {formatCurrency(item.qty * item.price)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => stepQty(idx, -1)}
-                      className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 flex items-center justify-center active:scale-95"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={item.qty || ''}
-                      onChange={(e) => updateItem(idx, { qty: parseFloat(e.target.value) || 0 })}
-                      className="w-16 text-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-1 text-sm font-bold"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => stepQty(idx, 1)}
-                      className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 flex items-center justify-center active:scale-95"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                    <select
-                      value={item.unit}
-                      onChange={(e) => updateItem(idx, { unit: e.target.value as ServiceUnit })}
-                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold"
-                    >
-                      <option value="Kg">Kg</option>
-                      <option value="Pcs">Pcs</option>
-                      <option value="m²">m²</option>
-                      <option value="Paket">Paket</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center text-xs text-slate-500">
-                      <span>@</span>
+                {/* Discount, Express, Notes */}
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Diskon</label>
+                    <div className="flex items-center gap-1.5">
+                      <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setDiscountType('rp')}
+                          className={`px-2.5 py-1.5 ${
+                            discountType === 'rp'
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          Rp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDiscountType('pct')}
+                          className={`px-2.5 py-1.5 ${
+                            discountType === 'pct'
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          %
+                        </button>
+                      </div>
                       <input
                         type="number"
                         min="0"
-                        value={item.price || ''}
-                        onChange={(e) => updateItem(idx, { price: parseInt(e.target.value, 10) || 0 })}
-                        className="w-20 ml-1 text-right rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold text-slate-900 dark:text-white"
+                        value={discountInput}
+                        onChange={(e) => setDiscountInput(e.target.value)}
+                        placeholder="0"
+                        className="w-24 text-right rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold"
                       />
                     </div>
-                    <span className="font-bold text-sm text-indigo-600 dark:text-indigo-400 min-w-[85px] text-right">
-                      {formatCurrency(item.qty * item.price)}
-                    </span>
                   </div>
+
+                  <label className="flex items-center justify-between p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900 cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={isExpress}
+                        onChange={(e) => handleToggleExpress(e.target.checked)}
+                        className="w-4 h-4 rounded text-indigo-600"
+                      />
+                      <div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                          <Sparkles className="w-3.5 h-3.5 text-indigo-500" /> Layanan Express
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Selesai cepat ({settings.expressDurationHours} jam)
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                      + {formatCurrency(settings.expressFee)}
+                    </span>
+                  </label>
+
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Catatan tambahan (pisah luntur, parfum, dll)"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2 text-xs"
+                  />
                 </div>
-              </div>
-            ))}
+
+                {/* Desktop / Tablet inline checkout CTA */}
+                <button
+                  type="button"
+                  onClick={handleOpenCheckout}
+                  className="hidden md:flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm py-3 shadow-md transition"
+                >
+                  <Receipt className="w-4 h-4" />
+                  {editingOrder ? 'Simpan Perubahan' : `Bayar & Simpan (${formatCurrency(totals.total)})`}
+                </button>
+              </>
+            )}
           </div>
+        </div>
+      </div>
 
-          {/* Discount, Express, Notes */}
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Diskon</label>
-              <div className="flex items-center gap-1.5">
-                <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setDiscountType('rp')}
-                    className={`px-2.5 py-1.5 ${
-                      discountType === 'rp'
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Rp
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDiscountType('pct')}
-                    className={`px-2.5 py-1.5 ${
-                      discountType === 'pct'
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    %
-                  </button>
-                </div>
-                <input
-                  type="number"
-                  min="0"
-                  value={discountInput}
-                  onChange={(e) => setDiscountInput(e.target.value)}
-                  placeholder="0"
-                  className="w-28 text-right rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold"
-                />
-              </div>
+      {/* Mobile Floating Summary Bar (Only visible when cart has items so it never obscures service catalog) */}
+      {items.length > 0 && (
+        <div className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-30 px-3.5 pointer-events-none">
+          <div className="max-w-lg mx-auto pointer-events-auto rounded-2xl bg-slate-900 dark:bg-indigo-950 text-white px-4 py-3 shadow-2xl border border-slate-800 dark:border-indigo-800 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] text-slate-300">
+                Total ({items.length} item)
+              </p>
+              <p className="text-base font-extrabold tabular-nums">{formatCurrency(totals.total)}</p>
             </div>
-
-            <label className="flex items-center justify-between p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900 cursor-pointer">
-              <div className="flex items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={isExpress}
-                  onChange={(e) => handleToggleExpress(e.target.checked)}
-                  className="w-4 h-4 rounded text-indigo-600"
-                />
-                <div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1">
-                    <Sparkles className="w-4 h-4 text-indigo-500" /> Layanan Express
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Selesai cepat ({settings.expressDurationHours} jam)
-                  </p>
-                </div>
-              </div>
-              <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
-                + {formatCurrency(settings.expressFee)}
-              </span>
-            </label>
-
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Catatan tambahan (mis. pisah luntur, parfum lavender)"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2 text-sm"
-            />
+            <button
+              type="button"
+              onClick={handleOpenCheckout}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-bold text-xs px-4 py-2.5 shadow-lg transition shrink-0"
+            >
+              <Receipt className="w-4 h-4" />
+              {editingOrder ? 'Simpan Perubahan' : 'Bayar & Simpan'}
+            </button>
           </div>
         </div>
       )}
-
-      {/* Floating Summary Bar */}
-      <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-30 px-4 pointer-events-none">
-        <div className="max-w-3xl mx-auto pointer-events-auto rounded-2xl bg-slate-900 dark:bg-indigo-950 text-white p-3.5 shadow-2xl border border-slate-800 dark:border-indigo-800 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] text-slate-300">
-              Total Tagihan ({items.length} item)
-            </p>
-            <p className="text-lg font-extrabold">{formatCurrency(totals.total)}</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleOpenCheckout}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-bold text-sm px-5 py-3 shadow-lg transition"
-          >
-            <Receipt className="w-4 h-4" />
-            {editingOrder ? 'Simpan Perubahan' : 'Bayar & Simpan'}
-          </button>
-        </div>
-      </div>
 
       {/* Checkout & Payment Modal */}
       {showCheckout && (

@@ -157,11 +157,11 @@ export function FinanceView({
   return (
     <div className="space-y-4">
       {/* Header & Month Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <select
           value={selectedMonth}
           onChange={(e) => setSelectedMonth(e.target.value)}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm font-bold shadow-sm"
+          className="flex-1 sm:flex-none rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-bold shadow-sm min-w-0"
         >
           {monthOptions.map((m) => (
             <option key={m} value={m}>
@@ -170,163 +170,167 @@ export function FinanceView({
           ))}
         </select>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               exportTransactionsCsv(filteredTx, selectedMonth);
               onToast('Rekap CSV siap disimpan!', 'success');
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-bold shadow-sm"
+            className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-bold shadow-sm"
           >
-            <Download className="w-4 h-4" /> Export CSV
+            <Download className="w-3.5 h-3.5" /> CSV
           </button>
           <button
             type="button"
             onClick={() => openAddForm('expense')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 text-white px-3.5 py-2 text-xs font-bold shadow-sm"
+            className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 text-white px-3 py-2 text-xs font-bold shadow-sm"
           >
-            <Plus className="w-4 h-4" /> Catat Kas
+            <Plus className="w-3.5 h-3.5" /> Catat Kas
           </button>
         </div>
       </div>
 
-      {/* Summary Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Kas Masuk</p>
-          <p className="mt-1 text-base font-extrabold text-emerald-600 dark:text-emerald-400">
-            {formatCurrency(summary.income)}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Pengeluaran</p>
-          <p className="mt-1 text-base font-extrabold text-rose-600 dark:text-rose-400">
-            {formatCurrency(summary.expense)}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
-          <p className="text-[11px] font-semibold text-slate-500">Arus Kas Bersih</p>
-          <p className="mt-1 text-base font-extrabold text-indigo-600 dark:text-indigo-400">
-            {formatCurrency(summary.net)}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-3.5">
-          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Piutang Belum Lunas</p>
-          <p className="mt-1 text-base font-extrabold text-amber-700 dark:text-amber-300">
-            {formatCurrency(summary.receivables)}
-          </p>
-        </div>
-      </div>
+      {/* Responsive 2-column layout on Tablet/Desktop */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <div className="md:col-span-5 space-y-4">
+          {/* Summary Grid */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
+              <p className="text-[11px] font-semibold text-slate-500">Kas Masuk</p>
+              <p className="mt-1 text-base font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {formatCurrency(summary.income)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
+              <p className="text-[11px] font-semibold text-slate-500">Pengeluaran</p>
+              <p className="mt-1 text-base font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
+                {formatCurrency(summary.expense)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
+              <p className="text-[11px] font-semibold text-slate-500">Arus Kas Bersih</p>
+              <p className="mt-1 text-base font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                {formatCurrency(summary.net)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-3.5">
+              <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Piutang Belum Lunas</p>
+              <p className="mt-1 text-base font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
+                {formatCurrency(summary.receivables)}
+              </p>
+            </div>
+          </div>
 
-      {/* 7-Day Cashflow Bar Chart (Zero-CDN Pure SVG) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-indigo-500" /> Arus Kas 7 Hari Terakhir
-          </h3>
-          <div className="flex items-center gap-3 text-[11px] font-semibold">
-            <span className="flex items-center gap-1 text-emerald-600">
-              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" /> Masuk
-            </span>
-            <span className="flex items-center gap-1 text-rose-600">
-              <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block" /> Keluar
-            </span>
+          {/* 7-Day Cashflow Bar Chart */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-indigo-500" /> Arus Kas 7 Hari
+              </h3>
+              <div className="flex items-center gap-3 text-[11px] font-semibold">
+                <span className="flex items-center gap-1 text-emerald-600">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" /> Masuk
+                </span>
+                <span className="flex items-center gap-1 text-rose-600">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block" /> Keluar
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-2 items-end h-32 pt-2">
+              {chartDays.map((d) => {
+                const incH = Math.round((d.income / maxChartVal) * 100);
+                const expH = Math.round((d.expense / maxChartVal) * 100);
+                return (
+                  <div key={d.date} className="flex flex-col items-center h-full justify-end gap-1">
+                    <div className="w-full flex items-end justify-center gap-1 flex-1">
+                      <div
+                        title={`Masuk: ${formatCurrency(d.income)}`}
+                        style={{ height: `${Math.max(4, incH)}%` }}
+                        className="w-2.5 sm:w-3 rounded-t bg-emerald-500 transition-all"
+                      />
+                      <div
+                        title={`Keluar: ${formatCurrency(d.expense)}`}
+                        style={{ height: `${Math.max(4, expH)}%` }}
+                        className="w-2.5 sm:w-3 rounded-t bg-rose-500 transition-all"
+                      />
+                    </div>
+                    <span className="text-[10px] font-medium text-slate-500">{d.label}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-2 items-end h-32 pt-2">
-          {chartDays.map((d) => {
-            const incH = Math.round((d.income / maxChartVal) * 100);
-            const expH = Math.round((d.expense / maxChartVal) * 100);
-            return (
-              <div key={d.date} className="flex flex-col items-center h-full justify-end gap-1">
-                <div className="w-full flex items-end justify-center gap-1 flex-1">
-                  <div
-                    title={`Masuk: ${formatCurrency(d.income)}`}
-                    style={{ height: `${Math.max(4, incH)}%` }}
-                    className="w-2.5 sm:w-3 rounded-t bg-emerald-500 transition-all"
-                  />
-                  <div
-                    title={`Keluar: ${formatCurrency(d.expense)}`}
-                    style={{ height: `${Math.max(4, expH)}%` }}
-                    className="w-2.5 sm:w-3 rounded-t bg-rose-500 transition-all"
-                  />
-                </div>
-                <span className="text-[10px] font-medium text-slate-500">{d.label}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+        {/* Transaction List */}
+        <div className="md:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            Riwayat Transaksi ({filteredTx.length})
+          </h3>
 
-      {/* Transaction List (Always-visible Touch Buttons) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-          Riwayat Transaksi ({filteredTx.length})
-        </h3>
-
-        {filteredTx.length === 0 ? (
-          <p className="text-center py-8 text-sm text-slate-500">Belum ada transaksi di periode ini.</p>
-        ) : (
-          <div className="space-y-2">
-            {filteredTx.map((t) => {
-              const isInc = t.type === 'income';
-              return (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
+          {filteredTx.length === 0 ? (
+            <p className="text-center py-8 text-sm text-slate-500">Belum ada transaksi di periode ini.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredTx.map((t) => {
+                const isInc = t.type === 'income';
+                return (
+                  <div
+                    key={t.id}
+                    className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
+                  >
                     {isInc ? (
-                      <ArrowUpCircle className="w-6 h-6 text-emerald-500 shrink-0" />
+                      <ArrowUpCircle className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
                     ) : (
-                      <ArrowDownCircle className="w-6 h-6 text-rose-500 shrink-0" />
+                      <ArrowDownCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                     )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        {t.note}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {formatDateID(t.date)} • {t.category} • {PAYMENT_METHOD_LABELS[t.method]}
-                      </p>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug break-words">
+                          {t.note}
+                        </p>
+                        <span
+                          className={`text-xs sm:text-sm font-extrabold tabular-nums shrink-0 ${
+                            isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isInc ? '+' : '-'} {formatCurrency(t.amount)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {formatDateID(t.date)} • {t.category} • {PAYMENT_METHOD_LABELS[t.method]}
+                        </p>
+                        {!t.orderId && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(t)}
+                              className="p-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                              aria-label="Edit transaksi"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTx(t)}
+                              className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-300"
+                              aria-label="Hapus transaksi"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`text-sm font-extrabold ${
-                        isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                      }`}
-                    >
-                      {isInc ? '+' : '-'} {formatCurrency(t.amount)}
-                    </span>
-                    {!t.orderId && (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditForm(t)}
-                          className="p-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-                          aria-label="Edit transaksi"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTx(t)}
-                          className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-300"
-                          aria-label="Hapus transaksi"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Add/Edit Transaction Modal */}

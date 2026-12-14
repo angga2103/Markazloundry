@@ -177,7 +177,7 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="app-shell bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <ToastContainer
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
@@ -194,23 +194,23 @@ export function App() {
 
       {/* Top Header */}
       <header className="sticky top-0 z-30 safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
-        <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 md:shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/20">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 md:shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/20">
               <Shirt className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm sm:text-base leading-tight truncate md:whitespace-nowrap text-slate-900 dark:text-white">
                 {settings.outletName}
               </h1>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                 POS Laundry v3.0
               </p>
             </div>
           </div>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1">
+          {/* Tablet / Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -219,7 +219,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => handleNavigate(item.id)}
-                  className={`relative inline-flex items-center gap-1 lg:gap-1.5 px-2.5 lg:px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                  className={`relative inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                     active
                       ? 'bg-indigo-600 text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -240,7 +240,7 @@ export function App() {
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
             aria-label="Ganti tema"
           >
             {settings.theme === 'dark' ? (
@@ -253,7 +253,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-5xl mx-auto px-4 pt-4 main-safe-bottom md:pb-10 safe-x">
+      <main className="max-w-6xl mx-auto px-3.5 sm:px-5 pt-4 main-safe-bottom md:pb-10 safe-x">
         {tab === 'dashboard' && (
           <DashboardView
             orders={orders}

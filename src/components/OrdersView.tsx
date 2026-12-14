@@ -240,7 +240,7 @@ export function OrdersView({
           Tidak ada order yang cocok dengan filter ini.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {filteredOrders.map((order) => {
             const workMeta = WORK_STATUS_META[order.workStatus];
             const payMeta = PAYMENT_STATUS_META[order.paymentStatus];
@@ -249,52 +249,52 @@ export function OrdersView({
             return (
               <div
                 key={order.id}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between gap-3"
               >
                 <div
                   onClick={() => onSelectOrder(order)}
-                  className="cursor-pointer flex items-start justify-between gap-3"
+                  className="cursor-pointer space-y-2"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="font-bold text-base text-slate-900 dark:text-white truncate">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
                         {order.customerName}
                       </h3>
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">
                         {order.pickupCode}
                       </span>
                       {order.isExpress && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 shrink-0">
                           <Sparkles className="w-2.5 h-2.5" /> EXPRESS
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {order.invoiceNo} • Masuk {formatDateTimeID(order.createdAt)} • Est. {formatDateID(order.dueAt)}
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 line-clamp-1">
-                      {order.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')}
+                    <p className="font-extrabold text-sm text-slate-900 dark:text-white tabular-nums shrink-0">
+                      {formatCurrency(order.total)}
                     </p>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    <p className="font-extrabold text-sm text-slate-900 dark:text-white">
-                      {formatCurrency(order.total)}
-                    </p>
-                    <div className="mt-1 flex flex-col items-end gap-1">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${payMeta.badgeClass}`}>
-                        {payMeta.label}
-                      </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${workMeta.badgeClass}`}>
-                        {workMeta.label}
-                      </span>
-                    </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {order.invoiceNo} • Masuk {formatDateTimeID(order.createdAt)} • Est. {formatDateID(order.dueAt)}
+                  </p>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
+                    {order.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${payMeta.badgeClass}`}>
+                      {payMeta.label}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${workMeta.badgeClass}`}>
+                      {workMeta.label}
+                    </span>
                   </div>
                 </div>
 
                 {/* Quick Action Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     {order.paymentStatus !== 'paid' && (
                       <button
                         type="button"
@@ -310,7 +310,7 @@ export function OrdersView({
                       onClick={() => onSelectOrder(order)}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
                     >
-                      Detail & Cetak
+                      Detail &amp; Cetak
                     </button>
                   </div>
 
