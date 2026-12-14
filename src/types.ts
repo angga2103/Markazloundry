@@ -30,6 +30,24 @@ export interface OrderItem {
   price: number;
 }
 
+export interface OrderActivity {
+  action: string;
+  actor: string;
+  at: string;
+  note?: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  orderId: string;
+  invoiceNo: string;
+  pickupCode: string;
+  action: 'PICKUP_CONFIRMED' | 'PAYMENT_RECORDED' | 'STATUS_CHANGED';
+  actor: string;
+  timestamp: string;
+  details: string;
+}
+
 export interface Order {
   id: string;
   invoiceNo: string;
@@ -52,6 +70,8 @@ export interface Order {
   dueAt: string; // Local YYYY-MM-DDTHH:mm or YYYY-MM-DD
   paidAt?: string;
   pickedUpAt?: string;
+  pickedUpBy?: string;
+  activityLog?: OrderActivity[];
   updatedAt: string;
 }
 
@@ -74,6 +94,8 @@ export interface AppSettings {
   outletName: string;
   outletAddress: string;
   outletPhone: string;
+  logoDataUrl?: string;
+  cashierName?: string;
   footerNote: string;
   expressFee: number;
   expressDurationHours: number;

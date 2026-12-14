@@ -17,6 +17,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -49,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var printWebViewRef: WebView? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingWebPermissionRequest: PermissionRequest? = null
     private var pendingBackupContent: String? = null
     private var lastBackPressedTime: Long = 0L
     private val btExecutor = Executors.newSingleThreadExecutor()
@@ -85,6 +87,21 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Izin Bluetooth diberikan. Ketuk Cari Printer lagi.", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, "Izin Bluetooth ditolak.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val req = pendingWebPermissionRequest
+        pendingWebPermissionRequest = null
+        if (req != null) {
+            if (granted) {
+                req.grant(req.resources)
+            } else {
+                req.deny()
+                Toast.makeText(this, "Izin kamera ditolak. Aktifkan izin kamera di Pengaturan untuk memindai QR.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -126,6 +143,7 @@ class MainActivity : AppCompatActivity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
+            mediaPlaybackRequiresUserGesture = false
             useWideViewPort = true
             loadWithOverviewMode = true
         }
@@ -182,6 +200,27 @@ class MainActivity : AppCompatActivity() {
                 transport.webView = tempWebView
                 resultMsg.sendToTarget()
                 return true
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val wantsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    if (!wantsCamera) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+                    val hasCam = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasCam) {
+                        request.grant(request.resources)
+                    } else {
+                        pendingWebPermissionRequest?.deny()
+                        pendingWebPermissionRequest = request
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                }
             }
 
             override fun onShowFileChooser(

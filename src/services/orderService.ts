@@ -1,5 +1,6 @@
 import { getDB } from '../db/database';
 import type {
+  ActivityLogEntry,
   AppSettings,
   Customer,
   Order,
@@ -273,4 +274,118 @@ export async function cleanupPickedUpOrders(olderThanDays: number): Promise<numb
   }
   await txDb.done;
   return toDelete.length;
+}
+
+export async function findOrderByPickupCode(rawCode: string): Promise<Order | null> {
+  const normalized = rawCode.trim().toUpperCase();
+  if (!normalized) return null;
+  const db = await getDB();
+  const orders = await db.getAll('orders');
+  return orders.find((o) => o.pickupCode.trim().toUpperCase() === normalized) || null;
+}
+
+export interface ConfirmPickupResult {
+  ok: boolean;
+  reason?: 'NOT_FOUND' | 'ALREADY_PICKED_UP';
+  order?: Order;
+}
+
+/**
+ * Atomically confirms order pickup inside a single IndexedDB readwrite transaction
+ * to prevent duplicate / concurrent double-pickup.
+ */
+export async function confirmOrderPickup(options: {
+  orderId: string;
+  cashierName: string;
+  settleRemainingMethod?: PaymentMethod;
+}): Promise<ConfirmPickupResult> {
+  const db = await getDB();
+  const now = toLocalDateTimeString(new Date());
+  const actor = options.cashierName.trim() || 'Kasir';
+
+  const txDb = db.transaction(['orders', 'transactions', 'activity_logs'], 'readwrite');
+  const orderStore = txDb.objectStore('orders');
+  const txStore = txDb.objectStore('transactions');
+  const logStore = txDb.objectStore('activity_logs');
+
+  const current = await orderStore.get(options.orderId);
+  if (!current) {
+    await txDb.done;
+    return { ok: false, reason: 'NOT_FOUND' };
+  }
+
+  if (current.workStatus === 'picked_up') {
+    await txDb.done;
+    return { ok: false, reason: 'ALREADY_PICKED_UP', order: current };
+  }
+
+  let updatedPaidAmount = current.paidAmount;
+  let updatedPayStatus = current.paymentStatus;
+  let updatedPayMethod = current.paymentMethod;
+  let updatedPaidAt = current.paidAt;
+
+  if (options.settleRemainingMethod && current.paymentStatus !== 'paid') {
+    updatedPaidAmount = current.total;
+    updatedPayStatus = 'paid';
+    updatedPayMethod = options.settleRemainingMethod;
+    updatedPaidAt = now;
+
+    // Sync income transaction inside the same atomic transaction
+    const existingTx = await txStore.get(`tx_${current.id}`);
+    const syncedTx: Transaction = {
+      id: `tx_${current.id}`,
+      orderId: current.id,
+      date: toLocalDateString(now),
+      type: 'income',
+      category: 'Pendapatan Laundry',
+      amount: current.total,
+      method: updatedPayMethod,
+      note: `Pelunasan ${current.invoiceNo} - ${current.customerName}`,
+      createdAt: existingTx?.createdAt || now,
+    };
+    await txStore.put(syncedTx);
+  }
+
+  const pickupNote =
+    options.settleRemainingMethod && current.paymentStatus !== 'paid'
+      ? `Pengambilan dikonfirmasi & dilunasi via ${updatedPayMethod.toUpperCase()}`
+      : 'Pengambilan cucian dikonfirmasi';
+
+  const updatedOrder: Order = {
+    ...current,
+    paidAmount: updatedPaidAmount,
+    paymentStatus: updatedPayStatus,
+    paymentMethod: updatedPayMethod,
+    paidAt: updatedPaidAt,
+    workStatus: 'picked_up',
+    pickedUpAt: now,
+    pickedUpBy: actor,
+    activityLog: [
+      ...(current.activityLog || []),
+      {
+        action: 'PICKUP_CONFIRMED',
+        actor,
+        at: now,
+        note: pickupNote,
+      },
+    ],
+    updatedAt: now,
+  };
+
+  const logEntry: ActivityLogEntry = {
+    id: generateId('log'),
+    orderId: current.id,
+    invoiceNo: current.invoiceNo,
+    pickupCode: current.pickupCode,
+    action: 'PICKUP_CONFIRMED',
+    actor,
+    timestamp: now,
+    details: `${pickupNote} (${current.customerName})`,
+  };
+
+  await orderStore.put(updatedOrder);
+  await logStore.put(logEntry);
+  await txDb.done;
+
+  return { ok: true, order: updatedOrder };
 }

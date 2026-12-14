@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   MessageCircle,
   Printer,
+  QrCode,
   Search,
   Sparkles,
   Trash2,
@@ -41,6 +42,7 @@ export function OrdersView({
   onSelectOrder,
   onEditOrder,
   onRefresh,
+  onOpenScanner,
   onToast,
   onConfirm,
 }: {
@@ -51,6 +53,7 @@ export function OrdersView({
   onSelectOrder: (o: Order | null) => void;
   onEditOrder: (o: Order) => void;
   onRefresh: () => Promise<void>;
+  onOpenScanner: () => void;
   onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   onConfirm: (cfg: ConfirmState) => void;
 }) {
@@ -182,25 +185,35 @@ export function OrdersView({
 
   return (
     <div className="space-y-4">
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari nama, no HP, no nota, atau kode ambil..."
-          className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-10 pr-9 py-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => setSearch('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
+      {/* Search Bar & Scan QR Pengambilan */}
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama, no HP, no nota, atau kode ambil..."
+            className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-10 pr-9 py-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onOpenScanner}
+          className="shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm px-4 py-3 shadow-sm transition"
+        >
+          <QrCode className="w-4 h-4" />
+          <span>Scan QR Pengambilan</span>
+        </button>
       </div>
 
       {/* Filter Pills */}

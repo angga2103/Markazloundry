@@ -39,3 +39,16 @@
 .nota-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
+
+@keyframes scanLine {
+  0%, 100% {
+    transform: translateY(0%);
+  }
+  50% {
+    transform: translateY(200px);
+  }
+}
+
+.animate-scan-line {
+  animation: scanLine 2.2s ease-in-out infinite;
+}

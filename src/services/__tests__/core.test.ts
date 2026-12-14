@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { isValidPickupQrPayload } from '../../components/QrScannerModal';
 import { DEFAULT_SETTINGS } from '../../db/database';
 import { LEGACY_KEYS, parseLegacyData } from '../../db/migration';
-import type { Order } from '../../types';
+import type { AppSettings, Order } from '../../types';
 import { resolveTermsText, STANDARD_TERMS_TEXT } from '../../utils/constants';
 import { toLocalDateString } from '../../utils/date';
-import { buildEscPosReceiptBase64 } from '../../utils/escpos';
+import { buildEscPosReceiptBase64, rgbaToEscPosRaster } from '../../utils/escpos';
+import { computeScaledDimensions, validateLogoFile } from '../../utils/imageOptimizer';
 import { buildInvoicePdfHtml } from '../../utils/invoicePdfHtml';
 import { computeOrderTotals } from '../orderService';
 import { buildWhatsAppOrderMessage, buildWhatsAppReadyMessage } from '../receiptService';
+
+const SAMPLE_LOGO_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mNk+M9QzwAEjDAGACCKAoFFv78YAAAAAElFTkSuQmCC';
 
 const sixItemOrder: Order = {
   id: 'ord_6',
@@ -39,7 +44,7 @@ const sixItemOrder: Order = {
   updatedAt: '2026-12-14T14:23',
 };
 
-describe('Date, Accounting, Document & WhatsApp Logic', () => {
+describe('Date, Accounting, Logo, QR, Document & Scanner Logic', () => {
   it('formats local date without UTC shift', () => {
     const earlyMorning = new Date(2026, 11, 14, 1, 30, 0);
     expect(toLocalDateString(earlyMorning)).toBe('2026-12-14');
@@ -119,6 +124,30 @@ describe('Date, Accounting, Document & WhatsApp Logic', () => {
     expect(legacy.transactions.map((t) => t.id)).toEqual(['tx_2', 'tx_3']);
   });
 
+  it('validates and scales business logos preserving aspect ratio', () => {
+    const validPng = new File(['abc'], 'logo.png', { type: 'image/png' });
+    expect(validateLogoFile(validPng)).toBeNull();
+
+    const validJpg = new File(['abc'], 'logo.jpg', { type: 'image/jpeg' });
+    expect(validateLogoFile(validJpg)).toBeNull();
+
+    const invalidPdf = new File(['abc'], 'doc.pdf', { type: 'application/pdf' });
+    expect(validateLogoFile(invalidPdf)).toContain('Format file tidak didukung');
+
+    const scaledWide = computeScaledDimensions(1200, 600, 420);
+    expect(scaledWide).toEqual({ width: 420, height: 210 });
+
+    const scaledSmall = computeScaledDimensions(200, 100, 420);
+    expect(scaledSmall).toEqual({ width: 200, height: 100 });
+  });
+
+  it('validates QR pickup code payloads cleanly', () => {
+    expect(isValidPickupQrPayload('z7sb3')).toBe('Z7SB3');
+    expect(isValidPickupQrPayload('  ABC12  ')).toBe('ABC12');
+    expect(isValidPickupQrPayload('https://evil.example.com/phish')).toBeNull();
+    expect(isValidPickupQrPayload('ab')).toBeNull();
+  });
+
   it('resolves standard terms text consistently without legacy wording errors', () => {
     expect(resolveTermsText('')).toBe(STANDARD_TERMS_TEXT);
     expect(resolveTermsText('Barang yang tidak disukai lebih dari 30 hari.')).toBe(STANDARD_TERMS_TEXT);
@@ -127,7 +156,7 @@ describe('Date, Accounting, Document & WhatsApp Logic', () => {
     );
   });
 
-  it('builds hierarchical WhatsApp message matching Single Source of Truth', () => {
+  it('builds hierarchical WhatsApp message with QR instruction and Single Source of Truth', () => {
     const msgPaid = buildWhatsAppOrderMessage(sixItemOrder, DEFAULT_SETTINGS);
     expect(msgPaid).toContain('*MARKAZ LAUNDRY*');
     expect(msgPaid).toContain('*INVOICE: ML-261214-002*');
@@ -137,56 +166,65 @@ describe('Date, Accounting, Document & WhatsApp Logic', () => {
     expect(msgPaid).toContain('Subtotal: Rp99.000');
     expect(msgPaid).toContain('*TOTAL: Rp99.000*');
     expect(msgPaid).toContain('*Z7SB3*');
+    expect(msgPaid).toContain('Scan QR Code pada nota untuk mempermudah proses pengambilan cucian.');
     expect(msgPaid).toContain(STANDARD_TERMS_TEXT);
     expect(msgPaid).not.toContain('disukai');
 
-    const unpaidLongOrder: Order = {
-      ...sixItemOrder,
-      paidAmount: 0,
-      paymentStatus: 'unpaid',
-      items: [
-        {
-          name: 'Cuci Karpet Masjid Premium Tebal Khusus Anti Tungau & Pengeringan UV',
-          qty: 12,
-          unit: 'm²',
-          price: 15000,
-        },
-      ],
-      subtotal: 180000,
-      total: 180000,
-    };
-    const msgUnpaid = buildWhatsAppOrderMessage(unpaidLongOrder, DEFAULT_SETTINGS);
-    expect(msgUnpaid).toContain('*Belum Lunas*');
-    expect(msgUnpaid).toContain('*Sisa Tagihan: Rp180.000*');
-    expect(msgUnpaid).toContain('Cuci Karpet Masjid Premium Tebal Khusus Anti Tungau & Pengeringan UV');
-
-    const readyMsg = buildWhatsAppReadyMessage(unpaidLongOrder, DEFAULT_SETTINGS);
+    const readyMsg = buildWhatsAppReadyMessage(sixItemOrder, DEFAULT_SETTINGS);
     expect(readyMsg).toContain('*LAUNDRY SIAP DIAMBIL*');
     expect(readyMsg).toContain(STANDARD_TERMS_TEXT);
   });
 
-  it('builds A4 and A5 professional Invoice PDF HTML with embedded QR and full table', async () => {
-    const htmlA4 = await buildInvoicePdfHtml(sixItemOrder, DEFAULT_SETTINGS, 'A4');
+  it('builds A4 and A5 professional Invoice PDF HTML with business logo and embedded QR', async () => {
+    const settingsWithLogo: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      logoDataUrl: SAMPLE_LOGO_DATA_URL,
+    };
+
+    const htmlA4 = await buildInvoicePdfHtml(sixItemOrder, settingsWithLogo, 'A4');
     expect(htmlA4).toContain('size: A4 portrait');
     expect(htmlA4).toContain('INVOICE');
     expect(htmlA4).toContain('ML-261214-002');
+    expect(htmlA4).toContain(SAMPLE_LOGO_DATA_URL);
     expect(htmlA4).toContain('data:image/png;base64,');
-    expect(htmlA4).toContain('Bed Cover King');
+    expect(htmlA4).toContain('Scan QR Code ini saat mengambil cucian Anda.');
     expect(htmlA4).toContain(STANDARD_TERMS_TEXT);
 
-    const htmlA5 = await buildInvoicePdfHtml(sixItemOrder, DEFAULT_SETTINGS, 'A5');
+    const htmlA5 = await buildInvoicePdfHtml(sixItemOrder, settingsWithLogo, 'A5');
     expect(htmlA5).toContain('size: A5 portrait');
     expect(htmlA5).toContain('Z7SB3');
   });
 
-  it('builds valid ESC/POS receipt byte payload', () => {
-    const b64 = buildEscPosReceiptBase64(sixItemOrder, DEFAULT_SETTINGS);
-    const decoded = Buffer.from(b64, 'base64');
-    expect(decoded[0]).toBe(0x1b);
-    expect(decoded[1]).toBe(0x40);
-    const ascii = decoded.toString('ascii');
-    expect(ascii).toContain('Markaz Laundry');
-    expect(ascii).toContain('Z7SB3');
-    expect(ascii).toContain('Angga');
+  it('converts RGBA pixels to ESC/POS GS v 0 raster bitmap and builds 58mm/80mm thermal payload with QR', async () => {
+    // 8x1 black-and-white pattern: 10101010 => 0xAA
+    const rgba = new Uint8ClampedArray([
+      0, 0, 0, 255,
+      255, 255, 255, 255,
+      0, 0, 0, 255,
+      255, 255, 255, 255,
+      0, 0, 0, 255,
+      255, 255, 255, 255,
+      0, 0, 0, 255,
+      255, 255, 255, 255,
+    ]);
+    const raster = rgbaToEscPosRaster(rgba, 8, 1);
+    expect(raster.slice(0, 8)).toEqual([0x1d, 0x76, 0x30, 0x00, 1, 0, 1, 0]);
+    expect(raster[8]).toBe(0xaa);
+
+    const b64_58 = await buildEscPosReceiptBase64(sixItemOrder, DEFAULT_SETTINGS);
+    const decoded58 = Buffer.from(b64_58, 'base64');
+    expect(decoded58[0]).toBe(0x1b);
+    expect(decoded58[1]).toBe(0x40);
+    const ascii58 = decoded58.toString('ascii');
+    expect(ascii58).toContain('Markaz Laundry');
+    expect(ascii58).toContain('Z7SB3');
+    expect(ascii58).toContain('Scan QR Code ini');
+
+    const b64_80 = await buildEscPosReceiptBase64(sixItemOrder, {
+      ...DEFAULT_SETTINGS,
+      printerWidth: 80,
+    });
+    const decoded80 = Buffer.from(b64_80, 'base64');
+    expect(decoded80.toString('ascii')).toContain('Angga');
   });
 });

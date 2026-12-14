@@ -24,7 +24,7 @@ android {
         applicationId = "com.markazlaundry.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         versionName = "3.0.0"
     }
 

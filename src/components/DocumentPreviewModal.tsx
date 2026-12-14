@@ -81,7 +81,12 @@ export function DocumentPreviewModal({
   const handleSharePng = async () => {
     if (!pngResult) return;
     try {
-      await sharePreRenderedPng(order, settings, pngResult.dataUrl);
+      const via = await sharePreRenderedPng(order, settings, pngResult.dataUrl);
+      if (via === 'android' || via === 'webshare') {
+        onToast('Membuka aplikasi berbagi / WhatsApp — silakan tekan Kirim untuk mengirim nota.', 'info');
+      } else {
+        onToast('Struk PNG diunduh (kirim manual ke WhatsApp jika di browser).', 'info');
+      }
     } catch {
       onToast('Gagal membagikan gambar struk.', 'error');
     }

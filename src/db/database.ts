@@ -1,11 +1,12 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { AppSettings, Customer, LaundryService, Order, Transaction } from '../types';
+import type { ActivityLogEntry, AppSettings, Customer, LaundryService, Order, Transaction } from '../types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'app_settings',
   outletName: 'Markaz Laundry',
   outletAddress: 'Jl. Bersih Selalu No. 1',
   outletPhone: '081234567890',
+  cashierName: 'Kasir Utama',
   footerNote: 'Barang yang tidak diambil dalam waktu lebih dari 30 hari berada di luar tanggung jawab kami.',
   expressFee: 10000,
   expressDurationHours: 6,
@@ -49,13 +50,18 @@ interface MarkazLaundryDB extends DBSchema {
     key: string;
     value: AppSettings;
   };
+  activity_logs: {
+    key: string;
+    value: ActivityLogEntry;
+    indexes: { 'by-order': string; 'by-timestamp': string };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<MarkazLaundryDB>> | null = null;
 
 export function getDB(): Promise<IDBPDatabase<MarkazLaundryDB>> {
   if (!dbPromise) {
-    dbPromise = openDB<MarkazLaundryDB>('markaz_laundry_v3', 1, {
+    dbPromise = openDB<MarkazLaundryDB>('markaz_laundry_v3', 2, {
       upgrade(db) {
         if (!db.objectStoreNames.contains('customers')) {
           const store = db.createObjectStore('customers', { keyPath: 'id' });
@@ -76,6 +82,11 @@ export function getDB(): Promise<IDBPDatabase<MarkazLaundryDB>> {
         }
         if (!db.objectStoreNames.contains('settings')) {
           db.createObjectStore('settings', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('activity_logs')) {
+          const logStore = db.createObjectStore('activity_logs', { keyPath: 'id' });
+          logStore.createIndex('by-order', 'orderId');
+          logStore.createIndex('by-timestamp', 'timestamp');
         }
       },
     });

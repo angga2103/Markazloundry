@@ -5,6 +5,7 @@ import {
   CreditCard,
   PackageCheck,
   Plus,
+  QrCode,
   Sparkles,
   Wallet,
 } from 'lucide-react';
@@ -18,11 +19,13 @@ export function DashboardView({
   transactions,
   onNavigate,
   onQuickOpenOrder,
+  onOpenScanner,
 }: {
   orders: Order[];
   transactions: Transaction[];
   onNavigate: (tab: AppTab, filter?: string) => void;
   onQuickOpenOrder: (order: Order) => void;
+  onOpenScanner: () => void;
 }) {
   const today = toLocalDateString(new Date());
 
@@ -68,14 +71,24 @@ export function DashboardView({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('pos')}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-white text-indigo-700 font-extrabold text-sm px-5 py-3 shadow-md hover:bg-indigo-50 active:scale-[0.98] transition"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            Order Baru
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              onClick={onOpenScanner}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-sm px-4 py-3 active:scale-[0.98] transition"
+            >
+              <QrCode className="w-4 h-4" />
+              Scan QR
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('pos')}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-white text-indigo-700 font-extrabold text-sm px-5 py-3 shadow-md hover:bg-indigo-50 active:scale-[0.98] transition"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              Order Baru
+            </button>
+          </div>
         </div>
 
         {/* 4 Stage Quick Stats */}

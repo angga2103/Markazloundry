@@ -3,6 +3,7 @@ import {
   Bluetooth,
   Database,
   Download,
+  Image as ImageIcon,
   Lock,
   Moon,
   Plus,
@@ -31,6 +32,7 @@ import { printReceiptBluetooth } from '../services/receiptService';
 import { androidBridge, type BluetoothPrinterDevice } from '../utils/androidBridge';
 import { toLocalDateTimeString } from '../utils/date';
 import { formatCurrency, generateId } from '../utils/format';
+import { optimizeLogoFile, type OptimizedLogoResult } from '../utils/imageOptimizer';
 
 type MoreSubTab = 'customers' | 'services' | 'settings' | 'backup';
 
@@ -67,6 +69,8 @@ export function MoreView({
   const [outletName, setOutletName] = useState(settings.outletName);
   const [outletAddress, setOutletAddress] = useState(settings.outletAddress);
   const [outletPhone, setOutletPhone] = useState(settings.outletPhone);
+  const [cashierName, setCashierName] = useState(settings.cashierName || 'Kasir Utama');
+  const [logoPreview, setLogoPreview] = useState<OptimizedLogoResult | null>(null);
   const [footerNote, setFooterNote] = useState(settings.footerNote);
   const [expressFee, setExpressFee] = useState(String(settings.expressFee));
   const [expressHours, setExpressHours] = useState(String(settings.expressDurationHours));
@@ -77,6 +81,7 @@ export function MoreView({
   const [btDevices, setBtDevices] = useState<BluetoothPrinterDevice[]>([]);
 
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const customerStats = useMemo(() => {
     const map = new Map<string, { count: number; totalSpent: number; orders: Order[] }>();
@@ -127,6 +132,7 @@ export function MoreView({
       outletName: outletName.trim() || 'Markaz Laundry',
       outletAddress: outletAddress.trim(),
       outletPhone: outletPhone.trim(),
+      cashierName: cashierName.trim() || 'Kasir Utama',
       footerNote: footerNote.trim(),
       expressFee: Math.max(0, parseInt(expressFee, 10) || 0),
       expressDurationHours: Math.max(1, parseInt(expressHours, 10) || 6),
@@ -139,6 +145,49 @@ export function MoreView({
     await db.put('settings', updated);
     await onRefresh();
     onToast('Pengaturan berhasil disimpan!', 'success');
+  };
+
+  const handleSelectLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const optimized = await optimizeLogoFile(file);
+      setLogoPreview(optimized);
+      onToast('Preview logo siap — klik "Simpan Logo" untuk menyimpan permanen.', 'info');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal memproses file logo.', 'error');
+    }
+  };
+
+  const handleSaveLogo = async () => {
+    if (!logoPreview) return;
+    const db = await getDB();
+    await db.put('settings', {
+      ...settings,
+      logoDataUrl: logoPreview.dataUrl,
+    });
+    setLogoPreview(null);
+    await onRefresh();
+    onToast('Logo usaha berhasil disimpan permanen!', 'success');
+  };
+
+  const handleDeleteLogo = () => {
+    onConfirm({
+      title: 'Hapus Logo Usaha?',
+      message: 'Logo akan dihapus dari dokumen nota berikutnya (transaksi lama tidak terubah).',
+      confirmText: 'Ya, Hapus',
+      danger: true,
+      onConfirm: async () => {
+        const db = await getDB();
+        const updated: AppSettings = { ...settings };
+        delete updated.logoDataUrl;
+        await db.put('settings', updated);
+        setLogoPreview(null);
+        await onRefresh();
+        onToast('Logo usaha dihapus.', 'success');
+      },
+    });
   };
 
   const handleScanBluetooth = () => {
@@ -480,10 +529,10 @@ export function MoreView({
             </button>
           </div>
 
-          {/* Outlet Profile */}
+          {/* Outlet Profile & Business Logo */}
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-              <Store className="w-4 h-4 text-indigo-500" /> Profil Laundry & Nota
+              <Store className="w-4 h-4 text-indigo-500" /> Identitas Usaha & Nota
             </h3>
             <input
               type="text"
@@ -499,13 +548,122 @@ export function MoreView({
               placeholder="Alamat Laundry"
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm"
             />
-            <input
-              type="tel"
-              value={outletPhone}
-              onChange={(e) => setOutletPhone(e.target.value)}
-              placeholder="Nomor WhatsApp Toko"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="tel"
+                value={outletPhone}
+                onChange={(e) => setOutletPhone(e.target.value)}
+                placeholder="Nomor WhatsApp Toko"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm"
+              />
+              <input
+                type="text"
+                value={cashierName}
+                onChange={(e) => setCashierName(e.target.value)}
+                placeholder="Nama Kasir Aktif"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            {/* LOGO USAHA */}
+            <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5" /> Logo Usaha
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Format PNG (transparan) atau JPG/JPEG, maks. 5 MB. Tampil di Struk PNG, PDF, &amp; Thermal.
+                  </p>
+                </div>
+              </div>
+
+              {(logoPreview || settings.logoDataUrl) ? (
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <div
+                    className="w-24 h-24 rounded-xl border border-slate-300 dark:border-slate-700 flex items-center justify-center p-2 shrink-0 overflow-hidden"
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%)',
+                      backgroundSize: '12px 12px',
+                      backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0px',
+                      backgroundColor: '#ffffff',
+                    }}
+                  >
+                    <img
+                      src={logoPreview ? logoPreview.dataUrl : settings.logoDataUrl}
+                      alt="Preview Logo Usaha"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </div>
+                  <div className="flex-1 text-center sm:text-left space-y-2 w-full">
+                    {logoPreview ? (
+                      <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                        Preview Baru ({logoPreview.width}×{logoPreview.height}px •{' '}
+                        {Math.round(logoPreview.sizeBytes / 1024)} KB) — belum disimpan
+                      </p>
+                    ) : (
+                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                        Logo aktif tersimpan permanen
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap justify-center sm:justify-start gap-2">
+                      {logoPreview && (
+                        <button
+                          type="button"
+                          onClick={handleSaveLogo}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                        >
+                          Simpan Logo
+                        </button>
+                      )}
+                      {logoPreview && (
+                        <button
+                          type="button"
+                          onClick={() => setLogoPreview(null)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold"
+                        >
+                          Batal
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => logoInputRef.current?.click()}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold"
+                      >
+                        Ganti Logo
+                      </button>
+                      {settings.logoDataUrl && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteLogo}
+                          className="px-3 py-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-bold"
+                        >
+                          Hapus Logo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  className="w-full py-3 rounded-xl border-2 border-dashed border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-2 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition"
+                >
+                  <Upload className="w-4 h-4" /> Upload Logo Usaha (PNG / JPG)
+                </button>
+              )}
+
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+                onChange={handleSelectLogoFile}
+                className="hidden"
+              />
+            </div>
             <textarea
               rows={2}
               value={footerNote}

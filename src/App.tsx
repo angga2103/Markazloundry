@@ -16,6 +16,7 @@ import { MoreView } from './components/MoreView';
 import { OrdersView, type OrderFilter } from './components/OrdersView';
 import { PinLockScreen } from './components/PinLockScreen';
 import { PosView } from './components/PosView';
+import { QrScannerModal } from './components/QrScannerModal';
 import { ToastContainer, type ToastItem } from './components/Toast';
 import { DEFAULT_SETTINGS, getDB, loadAllData } from './db/database';
 import { migrateLegacyLocalStorageIfNeeded } from './db/migration';
@@ -44,6 +45,7 @@ export function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
   const [pinUnlocked, setPinUnlocked] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
@@ -103,6 +105,10 @@ export function App() {
         setConfirmState(null);
         return true;
       }
+      if (scannerOpen) {
+        setScannerOpen(false);
+        return true;
+      }
       if (selectedOrder) {
         setSelectedOrder(null);
         return true;
@@ -116,7 +122,7 @@ export function App() {
     return () => {
       delete window.__onModalBackRequest;
     };
-  }, [confirmState, selectedOrder, tab]);
+  }, [confirmState, scannerOpen, selectedOrder, tab]);
 
   const handleToggleTheme = async () => {
     const nextTheme: 'light' | 'dark' = settings.theme === 'dark' ? 'light' : 'dark';
@@ -177,6 +183,14 @@ export function App() {
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
       <ConfirmModal state={confirmState} onClose={() => setConfirmState(null)} />
+      {scannerOpen && (
+        <QrScannerModal
+          settings={settings}
+          onClose={() => setScannerOpen(false)}
+          onConfirmed={refreshData}
+          onToast={showToast}
+        />
+      )}
 
       {/* Top Header */}
       <header className="sticky top-0 z-30 safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
@@ -249,6 +263,7 @@ export function App() {
               setSelectedOrder(o);
               setTab('orders');
             }}
+            onOpenScanner={() => setScannerOpen(true)}
           />
         )}
 
@@ -282,6 +297,7 @@ export function App() {
               setTab('pos');
             }}
             onRefresh={refreshData}
+            onOpenScanner={() => setScannerOpen(true)}
             onToast={showToast}
             onConfirm={setConfirmState}
           />

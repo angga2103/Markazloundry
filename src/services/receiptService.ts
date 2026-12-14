@@ -116,6 +116,7 @@ export function buildWhatsAppOrderMessage(order: Order, settings: AppSettings): 
   lines.push('');
   lines.push('🎫 *KODE PENGAMBILAN*');
   lines.push(`*${order.pickupCode}*`);
+  lines.push('Scan QR Code pada nota untuk mempermudah proses pengambilan cucian.');
   lines.push('');
   lines.push(`Terima kasih telah mempercayakan cucian Anda kepada ${settings.outletName}. 🙏`);
   lines.push('');
@@ -195,24 +196,25 @@ export async function sharePreRenderedPng(
   order: Order,
   settings: AppSettings,
   dataUrl: string
-): Promise<void> {
+): Promise<'android' | 'webshare' | 'download'> {
   const base64 = dataUrl.split(',')[1] || '';
   const filename = `nota_${order.invoiceNo}_${order.pickupCode}.png`;
-  const caption = `Nota ${settings.outletName} - ${order.invoiceNo} (Kode: ${order.pickupCode})`;
+  const caption = buildWhatsAppOrderMessage(order, settings);
 
   if (androidBridge.shareImage(base64, filename, caption)) {
-    return;
+    return 'android';
   }
 
   const res = await fetch(dataUrl);
   const blob = await res.blob();
   const file = new File([blob], filename, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    await navigator.share({ files: [file], title: caption, text: caption });
-    return;
+    await navigator.share({ files: [file], title: `Nota ${order.invoiceNo}`, text: caption });
+    return 'webshare';
   }
 
   downloadPngDataUrl(dataUrl, filename);
+  return 'download';
 }
 
 export function downloadPngDataUrl(dataUrl: string, filename: string): void {
@@ -273,6 +275,6 @@ export async function printReceiptBluetooth(
   settings: AppSettings,
   macAddress: string
 ): Promise<{ ok: boolean; message: string }> {
-  const base64 = buildEscPosReceiptBase64(order, settings);
+  const base64 = await buildEscPosReceiptBase64(order, settings);
   return androidBridge.printEscPos(macAddress, base64);
 }

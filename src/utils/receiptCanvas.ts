@@ -4,6 +4,7 @@ import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META, WORK_STATUS_META } from '..
 import { resolveTermsText } from './constants';
 import { formatDateID, formatDateTimeID } from './date';
 import { formatCurrency, formatRupiah } from './format';
+import { computeScaledDimensions, loadImageElement } from './imageOptimizer';
 
 const LOGICAL_WIDTH = 540;
 const SCALE = 2; // 1080px wide crisp PNG for mobile/WhatsApp
@@ -33,7 +34,6 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
         if (ctx.measureText(word).width <= maxWidth) {
           current = word;
         } else {
-          // Break ultra-long unbroken word
           let chunk = '';
           for (const ch of word) {
             if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
@@ -79,6 +79,20 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
     await document.fonts.ready;
   }
 
+  let logoImg: HTMLImageElement | null = null;
+  let logoDrawW = 0;
+  let logoDrawH = 0;
+  if (settings.logoDataUrl) {
+    try {
+      logoImg = await loadImageElement(settings.logoDataUrl);
+      const scaled = computeScaledDimensions(logoImg.naturalWidth, logoImg.naturalHeight, 76);
+      logoDrawW = scaled.width;
+      logoDrawH = scaled.height;
+    } catch {
+      logoImg = null;
+    }
+  }
+
   const measureCanvas = document.createElement('canvas');
   measureCanvas.width = 10;
   measureCanvas.height = 10;
@@ -97,9 +111,10 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
 
   mCtx.font = `400 14px ${FONT_FAMILY}`;
   const outletAddrLines = wrapText(mCtx, outletAddress, CONTENT_WIDTH);
-  const headerHeight = 28 + outletNameLines.length * 30 + outletAddrLines.length * 20 + 24 + 24;
+  const logoBannerExtra = logoImg ? logoDrawH + 28 : 0;
+  const headerHeight =
+    logoBannerExtra + 28 + outletNameLines.length * 30 + outletAddrLines.length * 20 + 24 + 24;
 
-  // Meta rows (label left, wrapped value right within 58% width)
   const valueMaxW = CONTENT_WIDTH * 0.58;
   mCtx.font = `600 14px ${FONT_FAMILY}`;
   const metaItems: Array<{ label: string; lines: string[] }> = [
@@ -115,7 +130,6 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
   ];
   const metaHeight = metaItems.reduce((sum, r) => sum + Math.max(1, r.lines.length) * 21 + 6, 0);
 
-  // Items measurement
   mCtx.font = `600 15px ${FONT_FAMILY}`;
   const measuredItems = order.items.map((item, index) => {
     const titleLines = wrapText(mCtx, `${index + 1}. ${item.name}`, CONTENT_WIDTH);
@@ -128,21 +142,18 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
     0
   );
 
-  // Notes measurement
   mCtx.font = `400 13px ${FONT_FAMILY}`;
   const notesLines = order.notes ? wrapText(mCtx, `Catatan: ${order.notes}`, CONTENT_WIDTH - 24) : [];
   const notesHeight = notesLines.length > 0 ? notesLines.length * 18 + 26 : 0;
 
-  // Totals measurement
   const remaining = Math.max(0, order.total - order.paidAmount);
   const summaryRowsCount =
-    1 + // Subtotal
+    1 +
     (order.discount > 0 ? 1 : 0) +
     (order.isExpress && order.expressFee > 0 ? 1 : 0);
   const partialRowsHeight = order.paidAmount > 0 && order.paidAmount < order.total ? 54 : 0;
   const summaryHeight = summaryRowsCount * 26 + 14 + 54 + partialRowsHeight;
 
-  // Footer measurement
   mCtx.font = `600 14px ${FONT_FAMILY}`;
   const thankYouLines = wrapText(mCtx, thankYouText, CONTENT_WIDTH);
   mCtx.font = `400 12px ${FONT_FAMILY}`;
@@ -150,7 +161,7 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
 
   const invoiceBarHeight = 64;
   const sectionHeaderH = 26;
-  const qrBlockHeight = 236;
+  const qrBlockHeight = 278;
   const footerHeight = thankYouLines.length * 20 + 18 + (termsLines.length * 17 + 26) + 28;
 
   const logicalHeight =
@@ -170,12 +181,14 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
     16 +
     footerHeight;
 
-  // Pre-render QR code
+  // Standard high-contrast black-on-white QR code with 4-module quiet zone
+  const qrSizeLogical = 164;
   const qrCanvas = document.createElement('canvas');
   await QRCode.toCanvas(qrCanvas, order.pickupCode, {
-    width: 148 * SCALE,
-    margin: 1,
-    color: { dark: '#1e1b4b', light: '#ffffff' },
+    width: qrSizeLogical * SCALE,
+    margin: 4,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#000000', light: '#ffffff' },
   });
 
   // --- PASS 2: DRAW CRISP 2X CANVAS ---
@@ -186,19 +199,34 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
   if (!ctx) throw new Error('Canvas context tidak tersedia');
 
   ctx.scale(SCALE, SCALE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
-  // Page white background
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, LOGICAL_WIDTH, logicalHeight);
 
-  // 1. Purple Header Banner
+  // 1. Purple Header Banner + Business Logo
   const grad = ctx.createLinearGradient(0, 0, LOGICAL_WIDTH, headerHeight);
   grad.addColorStop(0, '#4f46e5');
   grad.addColorStop(1, '#6d28d9');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, LOGICAL_WIDTH, headerHeight);
 
-  let y = 32;
+  let y = 26;
+  if (logoImg) {
+    const boxW = logoDrawW + 16;
+    const boxH = logoDrawH + 14;
+    const boxX = (LOGICAL_WIDTH - boxW) / 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(boxX, y, boxW, boxH, 14);
+    ctx.fill();
+    ctx.drawImage(logoImg, boxX + 8, y + 7, logoDrawW, logoDrawH);
+    y += boxH + 22;
+  } else {
+    y = 32;
+  }
+
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 24px ${FONT_FAMILY}`;
@@ -243,7 +271,6 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
 
   y += invoiceBarHeight;
 
-  // Solid subtle divider
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -269,7 +296,6 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
     y += Math.max(1, row.lines.length) * 21 + 6;
   }
 
-  // Dashed divider
   y += 4;
   ctx.strokeStyle = '#cbd5e1';
   ctx.setLineDash([5, 5]);
@@ -306,7 +332,6 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
     y += 24 + 10;
   }
 
-  // Optional Notes Box
   if (notesLines.length > 0) {
     const boxH = notesLines.length * 18 + 16;
     ctx.fillStyle = '#f8fafc';
@@ -328,7 +353,6 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
     y += boxH + 10;
   }
 
-  // Dashed divider
   ctx.strokeStyle = '#cbd5e1';
   ctx.setLineDash([5, 5]);
   ctx.beginPath();
@@ -381,27 +405,32 @@ export async function renderReceiptPng(order: Order, settings: AppSettings): Pro
 
   y += 12;
 
-  // 6. QR Code & Kode Pengambilan Card
+  // 6. KODE PENGAMBILAN -> CODE TEXT -> QR CODE -> INSTRUCTION
   ctx.fillStyle = '#f8fafc';
   ctx.strokeStyle = '#c7d2fe';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(PAD_X, y, CONTENT_WIDTH, 224, 14);
+  ctx.roundRect(PAD_X, y, CONTENT_WIDTH, 264, 14);
   ctx.fill();
   ctx.stroke();
 
-  ctx.drawImage(qrCanvas, LOGICAL_WIDTH / 2 - 74, y + 14, 148, 148);
-
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#475569';
   ctx.font = `700 11px ${FONT_FAMILY}`;
-  ctx.fillText('KODE PENGAMBILAN', LOGICAL_WIDTH / 2, y + 180);
+  ctx.fillText('KODE PENGAMBILAN', LOGICAL_WIDTH / 2, y + 24);
 
   ctx.fillStyle = '#4f46e5';
-  ctx.font = `700 26px ${MONO_FAMILY}`;
-  ctx.fillText(order.pickupCode, LOGICAL_WIDTH / 2, y + 210);
+  ctx.font = `700 28px ${MONO_FAMILY}`;
+  ctx.fillText(order.pickupCode, LOGICAL_WIDTH / 2, y + 54);
 
-  y += 244;
+  ctx.fillStyle = '#ffffff';
+  ctx.drawImage(qrCanvas, LOGICAL_WIDTH / 2 - qrSizeLogical / 2, y + 66, qrSizeLogical, qrSizeLogical);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `500 12px ${FONT_FAMILY}`;
+  ctx.fillText('Scan QR Code ini saat mengambil cucian Anda.', LOGICAL_WIDTH / 2, y + 250);
+
+  y += 284;
 
   // 7. Thank You & Terms Footer
   ctx.textAlign = 'center';

@@ -22,9 +22,10 @@ export async function buildInvoicePdfHtml(
   paperSize: PdfPaperSize = 'A4'
 ): Promise<string> {
   const qrDataUrl = await QRCode.toDataURL(order.pickupCode, {
-    width: 180,
-    margin: 1,
-    color: { dark: '#1e1b4b', light: '#ffffff' },
+    width: 220,
+    margin: 4,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#000000', light: '#ffffff' },
   });
 
   const isA5 = paperSize === 'A5';
@@ -104,6 +105,14 @@ export async function buildInvoicePdfHtml(
       display: flex;
       align-items: flex-start;
       gap: 10px;
+    }
+    .brand-logo {
+      max-width: ${isA5 ? '88px' : '116px'};
+      max-height: ${isA5 ? '42px' : '54px'};
+      object-fit: contain;
+      border-radius: 8px;
+      background: #ffffff;
+      flex-shrink: 0;
     }
     .brand-mark {
       width: ${isA5 ? '32px' : '40px'};
@@ -367,7 +376,11 @@ export async function buildInvoicePdfHtml(
   <div class="sheet">
     <header class="header">
       <div class="brand">
-        <div class="brand-mark">ML</div>
+        ${
+          settings.logoDataUrl
+            ? `<img class="brand-logo" src="${settings.logoDataUrl}" alt="Logo ${escapeHtml(outletName)}" />`
+            : `<div class="brand-mark">ML</div>`
+        }
         <div>
           <h1 class="brand-name">${escapeHtml(outletName)}</h1>
           <p class="brand-meta">${escapeHtml(outletAddress)}</p>
@@ -420,7 +433,8 @@ export async function buildInvoicePdfHtml(
         <div>
           <div class="pickup-sub" style="font-weight:700;text-transform:uppercase;color:#4f46e5;">Kode Pengambilan</div>
           <div class="pickup-code">${escapeHtml(order.pickupCode)}</div>
-          <div class="pickup-sub">Status: <strong>${escapeHtml(WORK_STATUS_META[order.workStatus].label)}</strong> • <strong>${escapeHtml(PAYMENT_STATUS_META[order.paymentStatus].label)}</strong></div>
+          <div class="pickup-sub">Scan QR Code ini saat mengambil cucian Anda.</div>
+          <div class="pickup-sub" style="margin-top:2px;">Status: <strong>${escapeHtml(WORK_STATUS_META[order.workStatus].label)}</strong> • <strong>${escapeHtml(PAYMENT_STATUS_META[order.paymentStatus].label)}</strong></div>
         </div>
       </div>
 
