@@ -1,28 +1,55 @@
-# Aplikasi Laundry Modern — PWA
-Siap deploy ke GitHub Pages & install di Android sebagai aplikasi (PWA).
+# Markaz Laundry — Web PWA & Android APK
 
-## Cara pakai
-1. Upload semua file di repo GitHub kamu (branch `main`).
-2. Aktifkan **Settings → Pages → Build and deployment → Source: Deploy from a branch**.
-3. Pilih branch **main** dan folder **/** (root), lalu Save.
-4. Buka URL GitHub Pages kamu, misal: `https://username.github.io/nama-repo/`.
-5. Di Android/Chrome, klik **Add to Home screen** untuk install.
+Versi Android APK & Web PWA dari [disiliti/Laundry](https://github.com/disiliti/Laundry), lengkap dengan build otomatis melalui **GitHub Actions**.
 
-> Catatan:
-- Service Worker (`sw.js`) sudah aktif cache untuk offline.
-- `manifest.json` berisi ikon & warna tema (#4f46e5).
-- Jika kamu ingin mengganti ikon, replace file di `icons/` dengan PNG 192x192 & 512x512.
-- Fitur premium: ganti `PUBLIC_KEY` di `index.html` dengan kunci publik milikmu untuk validasi lisensi.
+## Download & Install APK
 
-## Struktur
+1. Buka tab **Releases** atau **Actions** di repository GitHub ini.
+2. Pilih workflow **Build Android APK** terbaru (atau rilis `latest`).
+3. Download **`MarkazLaundry-release.apk`** atau **`MarkazLaundry-debug.apk`**, lalu install di perangkat Android Anda.
+
+## Build APK Otomatis (GitHub Actions)
+
+Workflow berada di `.github/workflows/build-apk.yml` dan otomatis berjalan pada setiap:
+- `push` ke branch `main` atau tag `v*`
+- `pull_request` ke branch `main`
+- Trigger manual via **Actions → Build Android APK → Run workflow**
+
+Output build:
+- Artifact `MarkazLaundry-APK` berisi `MarkazLaundry-debug.apk` & `MarkazLaundry-release.apk`
+- GitHub Release otomatis pada branch `main` / tag `v*`
+
+### (Opsional) Signing Keystore Sendiri untuk Release APK
+Tambahkan GitHub Repository Secrets berikut jika ingin menandatangani release APK dengan keystore produksi Anda sendiri:
+- `KEYSTORE_BASE64`: isi file `.jks`/`.keystore` dalam format base64
+- `KEYSTORE_PASSWORD`: password keystore
+- `KEY_ALIAS`: alias key
+- `KEY_PASSWORD`: password key
+
+Jika secrets tidak diatur, workflow tetap menghasilkan APK yang sudah ditandatangani (debug signing) sehingga langsung bisa di-install.
+
+## Build Lokal
+
+Prasyarat: JDK 17 dan Android SDK.
+
+```bash
+cd android
+./gradlew assembleDebug assembleRelease
+```
+
+Hasil APK berada di:
+- `android/app/build/outputs/apk/debug/app-debug.apk`
+- `android/app/build/outputs/apk/release/app-release.apk`
+
+## Struktur Project
+
 ```
 /
-├─ index.html
+├─ index.html              # Aplikasi Web / PWA
 ├─ manifest.json
 ├─ sw.js
-└─ icons/
-   ├─ icon-192.png
-   └─ icon-512.png
+├─ icons/
+├─ android/                # Wrapper Android APK (WebViewAssetLoader + Bridge)
+└─ .github/workflows/
+   └─ build-apk.yml        # Workflow GitHub Actions build APK
 ```
-
-Dibuat otomatis pada 2025-10-10 03:38:20 UTC.

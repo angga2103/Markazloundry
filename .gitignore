@@ -1,0 +1,10 @@
+# Android / Gradle build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Auto-synced web assets during Gradle build
+android/app/src/main/assets/www/
