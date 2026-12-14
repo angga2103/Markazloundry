@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   outletName: 'Markaz Laundry',
   outletAddress: 'Jl. Bersih Selalu No. 1',
   outletPhone: '081234567890',
-  footerNote: 'Terima kasih! Barang yang tidak diambil >30 hari di luar tanggung jawab kami.',
+  footerNote: 'Barang yang tidak diambil dalam waktu lebih dari 30 hari berada di luar tanggung jawab kami.',
   expressFee: 10000,
   expressDurationHours: 6,
   defaultDurationHours: 48,

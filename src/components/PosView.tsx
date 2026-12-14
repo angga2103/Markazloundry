@@ -25,12 +25,11 @@ import type {
 import { PAYMENT_METHOD_LABELS } from '../types';
 import { computeOrderTotals, saveOrderWithSync } from '../services/orderService';
 import {
-  buildTextReceipt,
+  buildWhatsAppOrderMessage,
   openWhatsAppOrderReceipt,
   printReceiptBluetooth,
-  printReceiptViaSystem,
-  shareReceiptAsPng,
 } from '../services/receiptService';
+import { DocumentPreviewModal, type DocumentPreviewMode } from './DocumentPreviewModal';
 import { addHoursLocal, toLocalDateString, toLocalDateTimeString } from '../utils/date';
 import { formatCurrency, formatRupiah } from '../utils/format';
 
@@ -76,6 +75,7 @@ export function PosView({
 
   // Post-save success modal
   const [savedOrder, setSavedOrder] = useState<Order | null>(null);
+  const [docPreviewMode, setDocPreviewMode] = useState<DocumentPreviewMode | null>(null);
 
   // Populate when editingOrder changes
   useEffect(() => {
@@ -594,7 +594,7 @@ export function PosView({
       )}
 
       {/* Floating Summary Bar */}
-      <div className="fixed bottom-[68px] md:bottom-4 left-0 right-0 z-30 px-4 pointer-events-none">
+      <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-30 px-4 pointer-events-none">
         <div className="max-w-3xl mx-auto pointer-events-auto rounded-2xl bg-slate-900 dark:bg-indigo-950 text-white p-3.5 shadow-2xl border border-slate-800 dark:border-indigo-800 flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] text-slate-300">
@@ -792,7 +792,7 @@ export function PosView({
             </div>
 
             <pre className="nota-mono text-xs bg-slate-50 dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 max-h-48 overflow-y-auto whitespace-pre-wrap">
-              {buildTextReceipt(savedOrder, settings)}
+              {buildWhatsAppOrderMessage(savedOrder, settings)}
             </pre>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -809,23 +809,17 @@ export function PosView({
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    await shareReceiptAsPng(savedOrder, settings);
-                  } catch {
-                    onToast('Gagal membuat gambar struk.', 'error');
-                  }
-                }}
+                onClick={() => setDocPreviewMode('png')}
                 className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-indigo-600 text-white font-bold text-xs"
               >
-                <ImageIcon className="w-4 h-4" /> Share Nota PNG
+                <ImageIcon className="w-4 h-4" /> Preview & Share PNG
               </button>
               <button
                 type="button"
-                onClick={() => printReceiptViaSystem(savedOrder, settings)}
+                onClick={() => setDocPreviewMode('pdf')}
                 className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-xs"
               >
-                <Printer className="w-4 h-4" /> Cetak PDF/Sistem
+                <Printer className="w-4 h-4" /> Invoice PDF (A4/A5)
               </button>
               <button
                 type="button"
@@ -856,6 +850,16 @@ export function PosView({
             </button>
           </div>
         </div>
+      )}
+
+      {savedOrder && docPreviewMode && (
+        <DocumentPreviewModal
+          order={savedOrder}
+          settings={settings}
+          initialMode={docPreviewMode}
+          onClose={() => setDocPreviewMode(null)}
+          onToast={onToast}
+        />
       )}
     </div>
   );

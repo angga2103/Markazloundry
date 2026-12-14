@@ -1,13 +1,21 @@
 import type { AppSettings, Order } from '../types';
-import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META } from '../types';
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META, WORK_STATUS_META } from '../types';
 import { androidBridge } from '../utils/androidBridge';
+import { resolveTermsText } from '../utils/constants';
 import { formatDateID, formatDateTimeID } from '../utils/date';
 import { buildEscPosReceiptBase64 } from '../utils/escpos';
-import { formatPhoneWA, formatRupiah, padBoth } from '../utils/format';
-import { renderReceiptPngDataUrl } from '../utils/receiptCanvas';
+import { formatCurrency, formatPhoneWA, formatRupiah, padBoth } from '../utils/format';
+import { buildInvoicePdfHtml, type PdfPaperSize } from '../utils/invoicePdfHtml';
+import { renderReceiptPng, type RenderedReceiptPng } from '../utils/receiptCanvas';
 
+const WA_DIVIDER = '━━━━━━━━━━━━━━━━━━';
+
+/**
+ * Compact 32-char thermal receipt text (for thermal fallback / monospace preview).
+ */
 export function buildTextReceipt(order: Order, settings: AppSettings): string {
   const width = 32;
+  const termsText = resolveTermsText(settings.footerNote);
   let text = `*${settings.outletName}*\n${settings.outletAddress}\nWA: ${settings.outletPhone}\n`;
   text += `${'='.repeat(width)}\n`;
   text += `Nota     : ${order.invoiceNo}\n`;
@@ -15,6 +23,7 @@ export function buildTextReceipt(order: Order, settings: AppSettings): string {
   text += `No. HP   : ${order.customerPhone || '-'}\n`;
   text += `Masuk    : ${formatDateTimeID(order.createdAt)}\n`;
   text += `Selesai  : ${formatDateID(order.dueAt)}\n`;
+  text += `Status   : ${WORK_STATUS_META[order.workStatus].label}\n`;
   text += `Bayar    : ${PAYMENT_STATUS_META[order.paymentStatus].label} (${PAYMENT_METHOD_LABELS[order.paymentMethod]})\n`;
   text += `${'-'.repeat(width)}\n`;
 
@@ -38,14 +47,129 @@ export function buildTextReceipt(order: Order, settings: AppSettings): string {
     text += `${padBoth('Sudah Bayar:', `Rp ${formatRupiah(order.paidAmount)}`, width)}\n`;
     text += `${padBoth('Sisa Tagihan:', `Rp ${formatRupiah(order.total - order.paidAmount)}`, width)}\n`;
   }
-  text += `\nKode Pengambilan: *${order.pickupCode}*\n\n${settings.footerNote}`;
+  text += `\nKode Pengambilan: *${order.pickupCode}*\n\n${termsText}`;
   return text;
+}
+
+/**
+ * Clean, hierarchical WhatsApp message (Single Source of Truth from Order & Settings).
+ */
+export function buildWhatsAppOrderMessage(order: Order, settings: AppSettings): string {
+  const outletName = (settings.outletName || 'Markaz Laundry').toUpperCase();
+  const termsText = resolveTermsText(settings.footerNote);
+  const remaining = Math.max(0, order.total - order.paidAmount);
+
+  const lines: string[] = [
+    `*${outletName}*`,
+    settings.outletAddress || '-',
+    `WA: ${settings.outletPhone || '-'}`,
+    '',
+    WA_DIVIDER,
+    `*INVOICE: ${order.invoiceNo}*`,
+    WA_DIVIDER,
+    '',
+    '👤 *DATA PELANGGAN*',
+    `Nama: ${order.customerName || '-'}`,
+    `No. HP: ${order.customerPhone || '-'}`,
+    '',
+    '📅 *INFORMASI PESANAN*',
+    `Masuk: ${formatDateTimeID(order.createdAt)}`,
+    `Estimasi selesai: ${formatDateID(order.dueAt)}`,
+    `Status Cucian: ${WORK_STATUS_META[order.workStatus].label}`,
+    `Pembayaran: *${PAYMENT_STATUS_META[order.paymentStatus].label}* (${PAYMENT_METHOD_LABELS[order.paymentMethod]})`,
+    '',
+    WA_DIVIDER,
+    '*RINCIAN LAYANAN*',
+    WA_DIVIDER,
+  ];
+
+  order.items.forEach((item, index) => {
+    const lineTotal = item.qty * item.price;
+    lines.push('');
+    lines.push(`${index + 1}. ${item.name}`);
+    lines.push(`   ${item.qty} ${item.unit} × Rp${formatRupiah(item.price)} = Rp${formatRupiah(lineTotal)}`);
+  });
+
+  if (order.notes) {
+    lines.push('');
+    lines.push(`Catatan: ${order.notes}`);
+  }
+
+  lines.push('');
+  lines.push(WA_DIVIDER);
+  lines.push('*RINGKASAN PEMBAYARAN*');
+  lines.push(`Subtotal: Rp${formatRupiah(order.subtotal)}`);
+  if (order.discount > 0) {
+    lines.push(`Diskon: -Rp${formatRupiah(order.discount)}`);
+  }
+  if (order.isExpress && order.expressFee > 0) {
+    lines.push(`Biaya Express: +Rp${formatRupiah(order.expressFee)}`);
+  }
+  lines.push(`*TOTAL: Rp${formatRupiah(order.total)}*`);
+  if (order.paidAmount > 0 && order.paidAmount < order.total) {
+    lines.push(`Sudah Dibayar (DP): Rp${formatRupiah(order.paidAmount)}`);
+    lines.push(`*Sisa Tagihan: Rp${formatRupiah(remaining)}*`);
+  } else if (order.paymentStatus === 'unpaid') {
+    lines.push(`*Sisa Tagihan: Rp${formatRupiah(order.total)}*`);
+  }
+  lines.push(WA_DIVIDER);
+  lines.push('');
+  lines.push('🎫 *KODE PENGAMBILAN*');
+  lines.push(`*${order.pickupCode}*`);
+  lines.push('');
+  lines.push(`Terima kasih telah mempercayakan cucian Anda kepada ${settings.outletName}. 🙏`);
+  lines.push('');
+  lines.push(WA_DIVIDER);
+  lines.push('⚠️ *INFORMASI PENTING*');
+  lines.push('');
+  lines.push(termsText);
+
+  return lines.join('\n');
+}
+
+export function buildWhatsAppReadyMessage(order: Order, settings: AppSettings): string {
+  const outletName = (settings.outletName || 'Markaz Laundry').toUpperCase();
+  const termsText = resolveTermsText(settings.footerNote);
+  const remaining = Math.max(0, order.total - order.paidAmount);
+
+  const lines: string[] = [
+    `*${outletName}*`,
+    `WA: ${settings.outletPhone || '-'}`,
+    '',
+    WA_DIVIDER,
+    `*LAUNDRY SIAP DIAMBIL*`,
+    WA_DIVIDER,
+    '',
+    `Halo *${order.customerName}*,`,
+    `Pesanan Anda (*${order.invoiceNo}*) telah *SELESAI* dan siap untuk diambil.`,
+    '',
+    '🎫 *KODE PENGAMBILAN*',
+    `*${order.pickupCode}*`,
+    '',
+    '💳 *STATUS PEMBAYARAN*',
+    `Total Tagihan: *${formatCurrency(order.total)}*`,
+    `Status: *${PAYMENT_STATUS_META[order.paymentStatus].label}*`,
+  ];
+
+  if (remaining > 0) {
+    lines.push(`*Sisa Tagihan: ${formatCurrency(remaining)}*`);
+  }
+
+  lines.push('');
+  lines.push('Mohon tunjukkan kode pengambilan di atas saat mengambil cucian.');
+  lines.push(`Terima kasih telah mempercayakan cucian Anda kepada ${settings.outletName}. 🙏`);
+  lines.push('');
+  lines.push(WA_DIVIDER);
+  lines.push('⚠️ *INFORMASI PENTING*');
+  lines.push(termsText);
+
+  return lines.join('\n');
 }
 
 export function openWhatsAppOrderReceipt(order: Order, settings: AppSettings): boolean {
   const phone = formatPhoneWA(order.customerPhone);
   if (!phone) return false;
-  const text = buildTextReceipt(order, settings);
+  const text = buildWhatsAppOrderMessage(order, settings);
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   window.open(url, '_blank');
   return true;
@@ -54,22 +178,24 @@ export function openWhatsAppOrderReceipt(order: Order, settings: AppSettings): b
 export function openWhatsAppReadyNotification(order: Order, settings: AppSettings): boolean {
   const phone = formatPhoneWA(order.customerPhone);
   if (!phone) return false;
-  const remaining = Math.max(0, order.total - order.paidAmount);
-  const msg =
-    `Halo *${order.customerName}*,\n\n` +
-    `Laundry Anda (*${order.invoiceNo}*) telah *SELESAI* dan siap diambil!\n\n` +
-    `Kode Pengambilan: *${order.pickupCode}*\n` +
-    `Total Tagihan: *Rp ${formatRupiah(order.total)}* (${PAYMENT_STATUS_META[order.paymentStatus].label})\n` +
-    (remaining > 0 ? `Sisa Pembayaran: *Rp ${formatRupiah(remaining)}*\n` : '') +
-    `\nMohon tunjukkan kode pengambilan di atas saat mengambil cucian.\nTerima kasih telah mempercayakan cucian Anda pada *${settings.outletName}*!`;
-
+  const msg = buildWhatsAppReadyMessage(order, settings);
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
   window.open(url, '_blank');
   return true;
 }
 
-export async function shareReceiptAsPng(order: Order, settings: AppSettings): Promise<void> {
-  const dataUrl = await renderReceiptPngDataUrl(order, settings);
+export async function generateReceiptPngForPreview(
+  order: Order,
+  settings: AppSettings
+): Promise<RenderedReceiptPng> {
+  return renderReceiptPng(order, settings);
+}
+
+export async function sharePreRenderedPng(
+  order: Order,
+  settings: AppSettings,
+  dataUrl: string
+): Promise<void> {
   const base64 = dataUrl.split(',')[1] || '';
   const filename = `nota_${order.invoiceNo}_${order.pickupCode}.png`;
   const caption = `Nota ${settings.outletName} - ${order.invoiceNo} (Kode: ${order.pickupCode})`;
@@ -78,7 +204,6 @@ export async function shareReceiptAsPng(order: Order, settings: AppSettings): Pr
     return;
   }
 
-  // Web fallback: navigator.share or direct download
   const res = await fetch(dataUrl);
   const blob = await res.blob();
   const file = new File([blob], filename, { type: 'image/png' });
@@ -87,6 +212,10 @@ export async function shareReceiptAsPng(order: Order, settings: AppSettings): Pr
     return;
   }
 
+  downloadPngDataUrl(dataUrl, filename);
+}
+
+export function downloadPngDataUrl(dataUrl: string, filename: string): void {
   const a = document.createElement('a');
   a.href = dataUrl;
   a.download = filename;
@@ -95,37 +224,48 @@ export async function shareReceiptAsPng(order: Order, settings: AppSettings): Pr
   document.body.removeChild(a);
 }
 
-export function printReceiptViaSystem(order: Order, settings: AppSettings): void {
-  const text = buildTextReceipt(order, settings);
-  const escaped = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br/>');
+export async function shareReceiptAsPng(order: Order, settings: AppSettings): Promise<void> {
+  const rendered = await renderReceiptPng(order, settings);
+  await sharePreRenderedPng(order, settings, rendered.dataUrl);
+}
 
-  const html = `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="UTF-8" />
-        <style>
-          body { font-family: monospace; font-size: 13px; padding: 16px; color: #111; }
-          .receipt { max-width: 320px; margin: 0 auto; white-space: pre-wrap; }
-        </style>
-      </head>
-      <body><div class="receipt">${escaped}</div></body>
-    </html>
-  `;
+export async function printInvoicePdf(
+  order: Order,
+  settings: AppSettings,
+  paperSize: PdfPaperSize = 'A4'
+): Promise<void> {
+  const html = await buildInvoicePdfHtml(order, settings, paperSize);
+  const jobName = `Invoice_${order.invoiceNo}_${paperSize}`;
 
-  if (!androidBridge.printHtml(html, `Nota_${order.invoiceNo}`)) {
-    const win = window.open('', '_blank', 'width=400,height=600');
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-      win.focus();
-      win.print();
-    }
+  if (androidBridge.printHtml(html, jobName)) {
+    return;
   }
+
+  // Web fallback using hidden iframe so print dialog opens reliably without popup blockers
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (doc) {
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => iframe.remove(), 1500);
+    }, 300);
+  }
+}
+
+export function printReceiptViaSystem(order: Order, settings: AppSettings): void {
+  void printInvoicePdf(order, settings, 'A4');
 }
 
 export async function printReceiptBluetooth(

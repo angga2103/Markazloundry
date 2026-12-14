@@ -26,9 +26,8 @@ import {
   openWhatsAppOrderReceipt,
   openWhatsAppReadyNotification,
   printReceiptBluetooth,
-  printReceiptViaSystem,
-  shareReceiptAsPng,
 } from '../services/receiptService';
+import { DocumentPreviewModal, type DocumentPreviewMode } from './DocumentPreviewModal';
 import { formatDateID, formatDateTimeID } from '../utils/date';
 import { formatCurrency } from '../utils/format';
 
@@ -63,6 +62,7 @@ export function OrdersView({
   const [payTarget, setPayTarget] = useState<Order | null>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState<PaymentMethod>('cash');
+  const [docPreviewMode, setDocPreviewMode] = useState<DocumentPreviewMode | null>(null);
 
   useEffect(() => {
     setFilter(initialFilter);
@@ -478,36 +478,34 @@ export function OrdersView({
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    await shareReceiptAsPng(selectedOrder, settings);
-                  } catch {
-                    onToast('Gagal membuat gambar struk.', 'error');
-                  }
-                }}
+                onClick={() => setDocPreviewMode('png')}
                 className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-indigo-600 text-white text-xs font-bold"
               >
-                <ImageIcon className="w-4 h-4" /> Share Struk PNG
+                <ImageIcon className="w-4 h-4" /> Preview & Share PNG
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  if (settings.savedPrinterAddress) {
+                onClick={() => setDocPreviewMode('pdf')}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-bold"
+              >
+                <Printer className="w-4 h-4" /> Invoice PDF (A4/A5)
+              </button>
+              {settings.savedPrinterAddress && (
+                <button
+                  type="button"
+                  onClick={async () => {
                     const res = await printReceiptBluetooth(
                       selectedOrder,
                       settings,
-                      settings.savedPrinterAddress
+                      settings.savedPrinterAddress!
                     );
                     onToast(res.message, res.ok ? 'success' : 'error');
-                  } else {
-                    printReceiptViaSystem(selectedOrder, settings);
-                  }
-                }}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-bold"
-              >
-                <Printer className="w-4 h-4" />{' '}
-                {settings.savedPrinterAddress ? 'Cetak Thermal' : 'Cetak PDF/Sistem'}
-              </button>
+                  }}
+                  className="col-span-2 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 text-white text-xs font-bold"
+                >
+                  <Printer className="w-4 h-4" /> Cetak Thermal Bluetooth ({settings.savedPrinterName || 'Printer'})
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -589,6 +587,15 @@ export function OrdersView({
             </button>
           </div>
         </div>
+      )}
+      {selectedOrder && docPreviewMode && (
+        <DocumentPreviewModal
+          order={selectedOrder}
+          settings={settings}
+          initialMode={docPreviewMode}
+          onClose={() => setDocPreviewMode(null)}
+          onToast={onToast}
+        />
       )}
     </div>
   );

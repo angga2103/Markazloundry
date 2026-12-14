@@ -9,6 +9,7 @@ export interface NativeBridgeInterface {
   printHtml?: (htmlContent: string, jobName: string) => void;
   getPairedBluetoothPrinters?: () => string;
   printEscPosAsync?: (requestId: string, macAddress: string, base64Bytes: string) => void;
+  setSystemBarTheme?: (isDark: boolean) => void;
 }
 
 declare global {
@@ -95,5 +96,11 @@ export const androidBridge = {
       return true;
     }
     return false;
+  },
+
+  setSystemBarTheme(isDark: boolean): void {
+    if (this.isAvailable() && typeof window.AndroidBridge?.setSystemBarTheme === 'function') {
+      window.AndroidBridge.setSystemBarTheme(isDark);
+    }
   },
 };

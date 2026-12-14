@@ -1,5 +1,6 @@
 import type { AppSettings, Order } from '../types';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_META } from '../types';
+import { resolveTermsText } from './constants';
 import { formatDateID, formatDateTimeID } from './date';
 import { formatRupiah, padBoth } from './format';
 
@@ -86,7 +87,7 @@ export function buildEscPosReceiptBase64(order: Order, settings: AppSettings): s
     ...encodeAsciiSafe(`${order.pickupCode}\n`),
     GS, 0x21, 0x00,
     ESC, 0x45, 0x00,
-    ...encodeAsciiSafe(`${settings.footerNote}\n\n\n`),
+    ...encodeAsciiSafe(`${resolveTermsText(settings.footerNote)}\n\n\n`),
     GS, 0x56, 0x42, 0x00 // Partial cut (ignored safely on printers without cutter)
   );
 

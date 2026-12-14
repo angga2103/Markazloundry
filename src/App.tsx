@@ -27,6 +27,7 @@ import type {
   Order,
   Transaction,
 } from './types';
+import { androidBridge } from './utils/androidBridge';
 import { generateId } from './utils/format';
 
 export function App() {
@@ -83,14 +84,16 @@ export function App() {
     })();
   }, [refreshData, showToast]);
 
-  // Apply Dark/Light Theme
+  // Apply Dark/Light Theme + Android System Bar Theme
   useEffect(() => {
     const root = document.documentElement;
-    if (settings.theme === 'dark') {
+    const isDark = settings.theme === 'dark';
+    if (isDark) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+    androidBridge.setSystemBarTheme(isDark);
   }, [settings.theme]);
 
   // Android Back Button Hook
@@ -168,7 +171,7 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-20 md:pb-8">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <ToastContainer
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
@@ -176,24 +179,24 @@ export function App() {
       <ConfirmModal state={confirmState} onClose={() => setConfirmState(null)} />
 
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+      <header className="sticky top-0 z-30 safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 md:shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/20">
               <Shirt className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-extrabold text-sm sm:text-base truncate text-slate-900 dark:text-white">
+              <h1 className="font-extrabold text-sm sm:text-base leading-tight truncate md:whitespace-nowrap text-slate-900 dark:text-white">
                 {settings.outletName}
               </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 POS Laundry v3.0
               </p>
             </div>
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -202,7 +205,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => handleNavigate(item.id)}
-                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  className={`relative inline-flex items-center gap-1 lg:gap-1.5 px-2.5 lg:px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                     active
                       ? 'bg-indigo-600 text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -223,7 +226,7 @@ export function App() {
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
             aria-label="Ganti tema"
           >
             {settings.theme === 'dark' ? (
@@ -236,7 +239,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-4xl mx-auto px-4 py-4">
+      <main className="max-w-5xl mx-auto px-4 pt-4 main-safe-bottom md:pb-10 safe-x">
         {tab === 'dashboard' && (
           <DashboardView
             orders={orders}
@@ -312,7 +315,7 @@ export function App() {
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 safe-bottom bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 pb-1.5">
         <div className="grid grid-cols-5 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -322,19 +325,21 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
+                className={`flex flex-col items-center justify-center min-h-[52px] py-1.5 rounded-xl transition ${
                   active
-                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/50'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/90 dark:bg-indigo-950/60'
+                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-bold mt-0.5">{item.label}</span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-1 right-3 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                    {item.badge > 99 ? '99+' : item.badge}
-                  </span>
-                )}
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center shadow-sm">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] font-bold mt-1 leading-none">{item.label}</span>
               </button>
             );
           })}
