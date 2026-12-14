@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="0.168"
+        android:scaleY="0.168"
+        android:translateX="11"
+        android:translateY="12">
+
+        <!-- Architectural "M" Monogram -->
+        <path
+            android:pathData="M126,364 V178 C126,156 152,146 168,162 L256,254 L344,162 C360,146 386,156 386,178 V364"
+            android:strokeWidth="44"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Freshness Droplet -->
+        <path
+            android:fillColor="#A5B4FC"
+            android:pathData="M256,102 C256,102 284,134 284,152 C284,167.5 271.5,180 256,180 C240.5,180 228,167.5 228,152 C228,134 256,102 256,102 Z" />
+
+        <!-- Specular Dot -->
+        <path
+            android:fillColor="#E0FFFFFF"
+            android:pathData="M249,144 a6,6 0 1,0 0,12 a6,6 0 1,0 0,-12 Z" />
+    </group>
+</vector>

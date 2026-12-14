@@ -12,3 +12,7 @@ android/.idea/
 
 # Auto-synced web assets during Gradle build
 android/app/src/main/assets/www/
+
+# Never commit signing keystores
+*.jks
+*.keystore

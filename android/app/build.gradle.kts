@@ -24,8 +24,8 @@ android {
         applicationId = "com.markazlaundry.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "3.0.0"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(10) ?: 10
+        versionName = "3.0.1"
     }
 
     signingConfigs {

@@ -3,6 +3,7 @@ package com.markazlaundry.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothSocket
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -81,10 +82,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val btPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            Toast.makeText(this, "Izin Bluetooth diberikan. Ketuk Cari Printer lagi.", Toast.LENGTH_SHORT).show()
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val connectGranted = results[Manifest.permission.BLUETOOTH_CONNECT] == true
+        if (connectGranted) {
+            Toast.makeText(this, "Izin Bluetooth diberikan. Silakan coba lagi.", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, "Izin Bluetooth ditolak.", Toast.LENGTH_SHORT).show()
         }
@@ -300,6 +302,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun hasBluetoothScanPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    private fun requestBluetoothPermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runOnUiThread {
+                btPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.BLUETOOTH_CONNECT,
+                        Manifest.permission.BLUETOOTH_SCAN
+                    )
+                )
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun applySystemBarTheme(isDark: Boolean) {
         val bgColor = if (isDark) Color.parseColor("#0F172A") else Color.parseColor("#FFFFFF")
@@ -398,11 +422,7 @@ class MainActivity : AppCompatActivity() {
         fun getPairedBluetoothPrinters(): String {
             val out = JSONObject()
             if (!hasBluetoothConnectPermission()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    runOnUiThread {
-                        btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                    }
-                }
+                requestBluetoothPermissions()
                 out.put("devices", JSONArray())
                 out.put("error", "Izinkan akses Bluetooth terlebih dahulu, lalu ketuk Cari Printer lagi.")
                 return out.toString()
@@ -434,28 +454,63 @@ class MainActivity : AppCompatActivity() {
                 var ok = false
                 var msg = "Berhasil dicetak!"
                 if (!hasBluetoothConnectPermission()) {
-                    msg = "Izin Bluetooth belum diberikan."
+                    requestBluetoothPermissions()
+                    msg = "Izinkan akses Bluetooth terlebih dahulu, lalu coba cetak lagi."
                 } else {
                     val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
                     val adapter = btManager?.adapter
                     if (adapter == null || !adapter.isEnabled) {
                         msg = "Bluetooth belum aktif."
                     } else {
+                        var socket: BluetoothSocket? = null
                         try {
                             val device = adapter.getRemoteDevice(macAddress)
                             val bytes = Base64.decode(base64Bytes, Base64.DEFAULT)
                             val sppUuid = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-                            adapter.cancelDiscovery()
-                            device.createRfcommSocketToServiceRecord(sppUuid).use { socket ->
-                                socket.connect()
-                                val os = socket.outputStream
-                                os.write(bytes)
-                                os.flush()
-                                ok = true
+
+                            if (hasBluetoothScanPermission()) {
+                                try {
+                                    adapter.cancelDiscovery()
+                                } catch (_: SecurityException) {
+                                    // Safe to skip cancelDiscovery if scan permission is restricted
+                                }
                             }
+
+                            socket = try {
+                                val s = device.createRfcommSocketToServiceRecord(sppUuid)
+                                s.connect()
+                                s
+                            } catch (primaryErr: Exception) {
+                                // Fallback to RFCOMM channel 1 for thermal printers like RPP02N
+                                val method = device.javaClass.getMethod(
+                                    "createRfcommSocket",
+                                    Int::class.javaPrimitiveType
+                                )
+                                val fallback = method.invoke(device, 1) as BluetoothSocket
+                                fallback.connect()
+                                fallback
+                            }
+
+                            val os = socket.outputStream
+                            val chunkSize = 1024
+                            var offset = 0
+                            while (offset < bytes.size) {
+                                val count = minOf(chunkSize, bytes.size - offset)
+                                os.write(bytes, offset, count)
+                                os.flush()
+                                offset += count
+                                Thread.sleep(20)
+                            }
+                            Thread.sleep(250)
+                            ok = true
                         } catch (e: Exception) {
                             ok = false
                             msg = "Gagal cetak ke printer: ${e.message ?: "koneksi gagal"}"
+                        } finally {
+                            try {
+                                socket?.close()
+                            } catch (_: IOException) {
+                            }
                         }
                     }
                 }
