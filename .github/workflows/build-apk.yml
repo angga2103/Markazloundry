@@ -20,6 +20,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies, test, and build web bundle
+        run: |
+          npm ci
+          npm run test
+          npm run build
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -51,16 +63,16 @@ jobs:
 
       - name: Collect APKs
         run: |
-          mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MarkazLaundry-debug.apk
-          cp android/app/build/outputs/apk/release/app-release.apk dist/MarkazLaundry-release.apk
-          ls -lh dist/
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/MarkazLaundry-debug.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist-apk/MarkazLaundry-release.apk
+          ls -lh dist-apk/
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MarkazLaundry-APK
-          path: dist/*.apk
+          path: dist-apk/*.apk
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -70,10 +82,10 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/') && format('Markaz Laundry {0}', github.ref_name) || 'Markaz Laundry APK (Latest)' }}
           body: |
-            Build otomatis APK **Markaz Laundry** dari repository sumber.
+            Build otomatis APK **Markaz Laundry v3.0** dari repository sumber.
             - `MarkazLaundry-debug.apk`: Siap langsung di-install di perangkat Android.
             - `MarkazLaundry-release.apk`: Build release (teroptimasi R8/ProGuard).
           files: |
-            dist/MarkazLaundry-debug.apk
-            dist/MarkazLaundry-release.apk
+            dist-apk/MarkazLaundry-debug.apk
+            dist-apk/MarkazLaundry-release.apk
           make_latest: true

@@ -1,0 +1,346 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ClipboardList,
+  Home,
+  Menu,
+  Moon,
+  PlusCircle,
+  Shirt,
+  Sun,
+  Wallet,
+} from 'lucide-react';
+import { ConfirmModal, type ConfirmState } from './components/ConfirmModal';
+import { DashboardView } from './components/DashboardView';
+import { FinanceView } from './components/FinanceView';
+import { MoreView } from './components/MoreView';
+import { OrdersView, type OrderFilter } from './components/OrdersView';
+import { PinLockScreen } from './components/PinLockScreen';
+import { PosView } from './components/PosView';
+import { ToastContainer, type ToastItem } from './components/Toast';
+import { DEFAULT_SETTINGS, getDB, loadAllData } from './db/database';
+import { migrateLegacyLocalStorageIfNeeded } from './db/migration';
+import type {
+  AppSettings,
+  AppTab,
+  Customer,
+  LaundryService,
+  Order,
+  Transaction,
+} from './types';
+import { generateId } from './utils/format';
+
+export function App() {
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<AppTab>('dashboard');
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>('active');
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [services, setServices] = useState<LaundryService[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+
+  const [pinUnlocked, setPinUnlocked] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+      const id = generateId('toast');
+      setToasts((prev) => [...prev, { id, message, type }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3600);
+    },
+    []
+  );
+
+  const refreshData = useCallback(async () => {
+    const data = await loadAllData();
+    setCustomers(data.customers);
+    setOrders(data.orders);
+    setTransactions(data.transactions);
+    setServices(data.services);
+    setSettings(data.settings);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const migrated = await migrateLegacyLocalStorageIfNeeded();
+        await refreshData();
+        if (migrated) {
+          showToast('Data lama berhasil dimigrasikan ke Markaz Laundry v3!', 'success');
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('Gagal memuat database lokal.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [refreshData, showToast]);
+
+  // Apply Dark/Light Theme
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [settings.theme]);
+
+  // Android Back Button Hook
+  useEffect(() => {
+    window.__onModalBackRequest = () => {
+      if (confirmState) {
+        setConfirmState(null);
+        return true;
+      }
+      if (selectedOrder) {
+        setSelectedOrder(null);
+        return true;
+      }
+      if (tab !== 'dashboard') {
+        setTab('dashboard');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__onModalBackRequest;
+    };
+  }, [confirmState, selectedOrder, tab]);
+
+  const handleToggleTheme = async () => {
+    const nextTheme: 'light' | 'dark' = settings.theme === 'dark' ? 'light' : 'dark';
+    const updated: AppSettings = { ...settings, theme: nextTheme };
+    setSettings(updated);
+    const db = await getDB();
+    await db.put('settings', updated);
+  };
+
+  const handleNavigate = (nextTab: AppTab, filter?: string) => {
+    if (nextTab === 'orders' && filter) {
+      setOrderFilter(filter as OrderFilter);
+    }
+    setTab(nextTab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center animate-pulse mb-3">
+          <Shirt className="w-6 h-6" />
+        </div>
+        <p className="text-sm font-semibold">Memuat Markaz Laundry...</p>
+      </div>
+    );
+  }
+
+  if (settings.pinEnabled && !pinUnlocked) {
+    return (
+      <PinLockScreen
+        outletName={settings.outletName}
+        expectedPin={settings.pinCode || '1234'}
+        onUnlock={() => setPinUnlocked(true)}
+      />
+    );
+  }
+
+  const unbackedCount = Math.max(0, orders.length - (settings.lastBackupOrderCount || 0));
+
+  const navItems: Array<{ id: AppTab; label: string; icon: typeof Home; badge?: number }> = [
+    { id: 'dashboard', label: 'Beranda', icon: Home },
+    { id: 'pos', label: 'Kasir', icon: PlusCircle },
+    {
+      id: 'orders',
+      label: 'Antrean',
+      icon: ClipboardList,
+      badge: orders.filter((o) => o.workStatus !== 'picked_up').length,
+    },
+    { id: 'finance', label: 'Keuangan', icon: Wallet },
+    { id: 'more', label: 'Lainnya', icon: Menu, badge: unbackedCount > 5 ? 1 : undefined },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-20 md:pb-8">
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+      <ConfirmModal state={confirmState} onClose={() => setConfirmState(null)} />
+
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Shirt className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-extrabold text-sm sm:text-base truncate text-slate-900 dark:text-white">
+                {settings.outletName}
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                POS Laundry v3.0
+              </p>
+            </div>
+          </div>
+
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavigate(item.id)}
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    active
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+            aria-label="Ganti tema"
+          >
+            {settings.theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-indigo-600" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-4xl mx-auto px-4 py-4">
+        {tab === 'dashboard' && (
+          <DashboardView
+            orders={orders}
+            transactions={transactions}
+            onNavigate={handleNavigate}
+            onQuickOpenOrder={(o) => {
+              setSelectedOrder(o);
+              setTab('orders');
+            }}
+          />
+        )}
+
+        {tab === 'pos' && (
+          <PosView
+            customers={customers}
+            services={services}
+            settings={settings}
+            editingOrder={editingOrder}
+            onCancelEdit={() => setEditingOrder(null)}
+            onOrderSaved={async (_saved, isEdit) => {
+              await refreshData();
+              showToast(
+                isEdit ? 'Order & laporan kas diperbarui!' : 'Order baru berhasil disimpan!',
+                'success'
+              );
+            }}
+            onToast={showToast}
+          />
+        )}
+
+        {tab === 'orders' && (
+          <OrdersView
+            orders={orders}
+            settings={settings}
+            initialFilter={orderFilter}
+            selectedOrder={selectedOrder}
+            onSelectOrder={setSelectedOrder}
+            onEditOrder={(order) => {
+              setEditingOrder(order);
+              setTab('pos');
+            }}
+            onRefresh={refreshData}
+            onToast={showToast}
+            onConfirm={setConfirmState}
+          />
+        )}
+
+        {tab === 'finance' && (
+          <FinanceView
+            transactions={transactions}
+            orders={orders}
+            onRefresh={refreshData}
+            onToast={showToast}
+            onConfirm={setConfirmState}
+          />
+        )}
+
+        {tab === 'more' && (
+          <MoreView
+            customers={customers}
+            orders={orders}
+            services={services}
+            settings={settings}
+            onRefresh={refreshData}
+            onOpenOrder={(o) => {
+              setSelectedOrder(o);
+              setTab('orders');
+            }}
+            onToast={showToast}
+            onConfirm={setConfirmState}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5">
+        <div className="grid grid-cols-5 gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigate(item.id)}
+                className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
+                  active
+                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/50'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] font-bold mt-0.5">{item.label}</span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute top-1 right-3 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+export default App;

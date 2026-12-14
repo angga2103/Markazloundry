@@ -1,3 +1,7 @@
+# Node / Vite build artifacts
+node_modules/
+dist/
+
 # Android / Gradle build artifacts
 android/.gradle/
 android/build/

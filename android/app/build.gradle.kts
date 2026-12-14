@@ -5,11 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val syncWebAssets by tasks.registering(Copy::class) {
+val syncWebAssets by tasks.registering(Sync::class) {
     val repoRoot = rootProject.projectDir.parentFile
-    from(repoRoot) {
-        include("index.html", "manifest.json", "sw.js", "icons/**")
-    }
+    from(repoRoot.resolve("dist"))
     into(layout.projectDirectory.dir("src/main/assets/www"))
 }
 
@@ -26,8 +24,8 @@ android {
         applicationId = "com.markazlaundry.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "2.10.0"
+        versionCode = 2
+        versionName = "3.0.0"
     }
 
     signingConfigs {

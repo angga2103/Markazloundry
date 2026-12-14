@@ -1,11 +1,19 @@
 package com.markazlaundry.app
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Message
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -18,15 +26,24 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private var printWebViewRef: WebView? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBackupContent: String? = null
     private var lastBackPressedTime: Long = 0L
+    private val btExecutor = Executors.newSingleThreadExecutor()
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -46,10 +63,20 @@ class MainActivity : AppCompatActivity() {
                 contentResolver.openOutputStream(uri)?.use { output ->
                     output.write(content.toByteArray(Charsets.UTF_8))
                 }
-                Toast.makeText(this, "File backup berhasil disimpan!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "File berhasil disimpan!", Toast.LENGTH_SHORT).show()
             } catch (e: IOException) {
-                Toast.makeText(this, "Gagal menyimpan backup: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Gagal menyimpan file: ${e.message}", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    private val btPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            Toast.makeText(this, "Izin Bluetooth diberikan. Ketuk Cari Printer lagi.", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Izin Bluetooth ditolak.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -67,7 +94,6 @@ class MainActivity : AppCompatActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             allowContentAccess = true
             allowFileAccess = false
             cacheMode = WebSettings.LOAD_DEFAULT
@@ -97,11 +123,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 openExternalUrl(uri)
                 return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                super.onPageFinished(view, url)
-                injectBlobDownloadBridge(view)
             }
         }
 
@@ -144,8 +165,7 @@ class MainActivity : AppCompatActivity() {
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
                 return try {
-                    val intent = fileChooserParams.createIntent()
-                    fileChooserLauncher.launch(intent)
+                    fileChooserLauncher.launch(fileChooserParams.createIntent())
                     true
                 } catch (_: ActivityNotFoundException) {
                     this@MainActivity.filePathCallback = null
@@ -168,29 +188,9 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 webView.evaluateJavascript(
-                    """
-                    (function() {
-                        if (document.getElementById('confirmModal')?.classList.contains('show')) {
-                            if (typeof resolveConfirm === 'function') {
-                                resolveConfirm(false);
-                            } else {
-                                document.getElementById('confirmModal').classList.remove('show');
-                            }
-                            return 'closed';
-                        }
-                        const modals = ['cleanupModal', 'premiumModal', 'databaseView', 'settingsView', 'rekapView'];
-                        for (const id of modals) {
-                            const el = document.getElementById(id);
-                            if (el && el.classList.contains('show')) {
-                                el.classList.remove('show');
-                                return 'closed';
-                            }
-                        }
-                        return 'none';
-                    })();
-                    """.trimIndent()
+                    "(function(){ return window.__onModalBackRequest ? window.__onModalBackRequest() : false; })();"
                 ) { result ->
-                    if (result?.contains("closed") == true) {
+                    if (result == "true") {
                         return@evaluateJavascript
                     }
                     if (webView.canGoBack()) {
@@ -219,8 +219,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        btExecutor.shutdownNow()
+        printWebViewRef?.destroy()
         webView.destroy()
         super.onDestroy()
+    }
+
+    private fun hasBluetoothConnectPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
     }
 
     private fun openExternalUrl(uri: Uri) {
@@ -238,50 +249,137 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun injectBlobDownloadBridge(view: WebView) {
-        val js = """
-            (function() {
-                if (window.__androidBlobBridgeInstalled) return;
-                window.__androidBlobBridgeInstalled = true;
-                const origCreateObjectURL = URL.createObjectURL.bind(URL);
-                const origRevokeObjectURL = URL.revokeObjectURL.bind(URL);
-                const blobMap = new Map();
-                URL.createObjectURL = function(obj) {
-                    const url = origCreateObjectURL(obj);
-                    if (obj instanceof Blob) {
-                        blobMap.set(url, obj);
-                    }
-                    return url;
-                };
-                URL.revokeObjectURL = function(url) {
-                    setTimeout(function() { blobMap.delete(url); }, 5000);
-                    return origRevokeObjectURL(url);
-                };
-                const origAnchorClick = HTMLAnchorElement.prototype.click;
-                HTMLAnchorElement.prototype.click = function() {
-                    if (this.href && this.href.startsWith('blob:') && this.download && window.AndroidBridge) {
-                        const blob = blobMap.get(this.href);
-                        if (blob) {
-                            const filename = this.download || 'laundry_backup.json';
-                            blob.text().then(function(text) {
-                                window.AndroidBridge.saveBackupFile(filename, text);
-                            });
-                            return;
-                        }
-                    }
-                    return origAnchorClick.apply(this, arguments);
-                };
-            })();
-        """.trimIndent()
-        view.evaluateJavascript(js, null)
-    }
-
     inner class AndroidBridge {
         @JavascriptInterface
         fun saveBackupFile(filename: String, content: String) {
             runOnUiThread {
                 pendingBackupContent = content
                 createDocumentLauncher.launch(filename)
+            }
+        }
+
+        @JavascriptInterface
+        fun shareReceiptImage(base64Png: String, filename: String, caption: String) {
+            runOnUiThread {
+                try {
+                    val bytes = Base64.decode(base64Png, Base64.DEFAULT)
+                    val sharedDir = File(cacheDir, "shared").apply { mkdirs() }
+                    val file = File(sharedDir, filename.ifBlank { "nota_laundry.png" })
+                    file.writeBytes(bytes)
+
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${packageName}.fileprovider",
+                        file
+                    )
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, caption)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, "Bagikan Nota"))
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Gagal membagikan gambar: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun printHtml(htmlContent: String, jobName: String) {
+            runOnUiThread {
+                val pWebView = WebView(this@MainActivity)
+                printWebViewRef = pWebView
+                pWebView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                        val adapter = pWebView.createPrintDocumentAdapter(jobName.ifBlank { "Nota_MarkazLaundry" })
+                        printManager.print(jobName, adapter, PrintAttributes.Builder().build())
+                    }
+                }
+                pWebView.loadDataWithBaseURL(null, htmlContent, "text/html", "UTF-8", null)
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        fun getPairedBluetoothPrinters(): String {
+            val out = JSONObject()
+            if (!hasBluetoothConnectPermission()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runOnUiThread {
+                        btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                    }
+                }
+                out.put("devices", JSONArray())
+                out.put("error", "Izinkan akses Bluetooth terlebih dahulu, lalu ketuk Cari Printer lagi.")
+                return out.toString()
+            }
+
+            val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+            val adapter = btManager?.adapter
+            if (adapter == null || !adapter.isEnabled) {
+                out.put("devices", JSONArray())
+                out.put("error", "Bluetooth belum aktif di perangkat Anda.")
+                return out.toString()
+            }
+
+            val arr = JSONArray()
+            for (device in adapter.bondedDevices) {
+                val item = JSONObject()
+                item.put("name", device.name ?: "Printer Bluetooth")
+                item.put("address", device.address)
+                arr.put(item)
+            }
+            out.put("devices", arr)
+            return out.toString()
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        fun printEscPosAsync(requestId: String, macAddress: String, base64Bytes: String) {
+            btExecutor.execute {
+                var ok = false
+                var msg = "Berhasil dicetak!"
+                if (!hasBluetoothConnectPermission()) {
+                    msg = "Izin Bluetooth belum diberikan."
+                } else {
+                    val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                    val adapter = btManager?.adapter
+                    if (adapter == null || !adapter.isEnabled) {
+                        msg = "Bluetooth belum aktif."
+                    } else {
+                        try {
+                            val device = adapter.getRemoteDevice(macAddress)
+                            val bytes = Base64.decode(base64Bytes, Base64.DEFAULT)
+                            val sppUuid = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+                            adapter.cancelDiscovery()
+                            device.createRfcommSocketToServiceRecord(sppUuid).use { socket ->
+                                socket.connect()
+                                val os = socket.outputStream
+                                os.write(bytes)
+                                os.flush()
+                                ok = true
+                            }
+                        } catch (e: Exception) {
+                            ok = false
+                            msg = "Gagal cetak ke printer: ${e.message ?: "koneksi gagal"}"
+                        }
+                    }
+                }
+
+                val safeReq = JSONObject.quote(requestId)
+                val safeMsg = JSONObject.quote(msg)
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.__onBluetoothPrintResult && window.__onBluetoothPrintResult($safeReq, $ok, $safeMsg);",
+                        null
+                    )
+                }
             }
         }
     }

@@ -1,7 +1,7 @@
 {
-  "name": "Aplikasi Laundry Modern",
-  "short_name": "Laundry",
-  "description": "POS Laundry sederhana: input order, nota WA, rekap keuangan. PWA siap install di Android.",
+  "name": "Markaz Laundry",
+  "short_name": "Markaz Laundry",
+  "description": "POS Laundry modern offline-first: kasir cepat, antrean cucian, cetak thermal, nota WA & QR, rekap keuangan akurat.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
