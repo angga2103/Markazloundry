@@ -82,9 +82,9 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/') && format('Markaz Laundry {0}', github.ref_name) || 'Markaz Laundry APK (Latest)' }}
           body: |
-            Build otomatis APK **Markaz Laundry v3.0** dari repository sumber.
-            - `MarkazLaundry-debug.apk`: Siap langsung di-install di perangkat Android.
-            - `MarkazLaundry-release.apk`: Build release (teroptimasi R8/ProGuard).
+            Build otomatis APK **Markaz Laundry v3.0.2** dari repository sumber.
+            - **`MarkazLaundry-release.apk` (UTAMA — Rekomendasi):** APK resmi bertanda tangan Release Keystore permanen + teroptimasi R8/ProGuard. Update versi berikutnya cukup install menimpa versi lama **tanpa perlu uninstall**. *(Catatan: jika sebelumnya masih terpasang versi debug/lama, uninstall dulu sekali saja sebelum memasang versi release pertama kali.)*
+            - `MarkazLaundry-debug.apk`: Build debug khusus pengujian/developer.
           files: |
             dist-apk/MarkazLaundry-debug.apk
             dist-apk/MarkazLaundry-release.apk

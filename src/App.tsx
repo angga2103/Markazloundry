@@ -142,21 +142,8 @@ export function App() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-900 via-indigo-600 to-violet-600 text-white flex items-center justify-center animate-pulse mb-3 shadow-md">
-          <svg viewBox="0 0 512 512" className="w-8 h-8">
-            <path
-              d="M126 364 V178 C126 156 152 146 168 162 L256 254 L344 162 C360 146 386 156 386 178 V364"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="46"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M256 102 C256 102 284 134 284 152 C284 167.5 271.5 180 256 180 C240.5 180 228 167.5 228 152 C228 134 256 102 256 102 Z"
-              fill="#A5B4FC"
-            />
-          </svg>
+        <div className="w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center animate-pulse mb-3 shadow-md">
+          <img src="icons/logo.png" alt="Markaz Laundry" className="w-full h-full object-contain" />
         </div>
         <p className="text-sm font-semibold">Memuat Markaz Laundry...</p>
       </div>
@@ -208,7 +195,7 @@ export function App() {
       <header className="sticky top-0 z-30 safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 md:shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-900 via-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/20">
+            <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/20">
               {settings.logoDataUrl ? (
                 <img
                   src={settings.logoDataUrl}
@@ -216,20 +203,11 @@ export function App() {
                   className="w-full h-full object-contain rounded-xl bg-white p-0.5"
                 />
               ) : (
-                <svg viewBox="0 0 512 512" className="w-6 h-6">
-                  <path
-                    d="M126 364 V178 C126 156 152 146 168 162 L256 254 L344 162 C360 146 386 156 386 178 V364"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="46"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M256 102 C256 102 284 134 284 152 C284 167.5 271.5 180 256 180 C240.5 180 228 167.5 228 152 C228 134 256 102 256 102 Z"
-                    fill="#A5B4FC"
-                  />
-                </svg>
+                <img
+                  src="icons/logo.png"
+                  alt={settings.outletName}
+                  className="w-full h-full object-contain"
+                />
               )}
             </div>
             <div className="min-w-0">

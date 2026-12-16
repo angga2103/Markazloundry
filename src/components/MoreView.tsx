@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Database,
   Download,
+  Heart,
   Image as ImageIcon,
   Lock,
   Moon,
@@ -26,6 +27,7 @@ import type {
   Order,
   ServiceUnit,
 } from '../types';
+import { DeveloperInfoView } from './DeveloperInfoView';
 import type { ConfirmState } from './ConfirmModal';
 import { getDB } from '../db/database';
 import { exportFullBackup, restoreFromJsonString } from '../services/backupService';
@@ -36,7 +38,7 @@ import { formatDateTimeID, toLocalDateTimeString } from '../utils/date';
 import { formatCurrency, generateId } from '../utils/format';
 import { optimizeLogoFile, type OptimizedLogoResult } from '../utils/imageOptimizer';
 
-type MoreSubTab = 'customers' | 'services' | 'outlet' | 'printer' | 'data';
+type MoreSubTab = 'customers' | 'services' | 'outlet' | 'printer' | 'data' | 'developer';
 
 export function MoreView({
   customers,
@@ -300,12 +302,13 @@ export function MoreView({
     { id: 'outlet', label: 'Usaha', icon: Store },
     { id: 'printer', label: 'Printer', icon: Printer },
     { id: 'data', label: 'Data', icon: Database },
+    { id: 'developer', label: 'Developer', icon: Heart },
   ];
 
   return (
     <div className="space-y-4">
-      {/* 5 Clean Sub-Navigation Pills */}
-      <div className="grid grid-cols-5 gap-1 rounded-2xl bg-white dark:bg-slate-900 p-1.5 border border-slate-200 dark:border-slate-800 shadow-sm">
+      {/* 6 Clean Sub-Navigation Pills */}
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 rounded-2xl bg-white dark:bg-slate-900 p-1.5 border border-slate-200 dark:border-slate-800 shadow-sm">
         {subTabs.map((t) => {
           const Icon = t.icon;
           const active = subTab === t.id;
@@ -998,6 +1001,9 @@ export function MoreView({
           </div>
         </div>
       )}
+
+      {/* 6. DEVELOPER INFO & DONATION */}
+      {subTab === 'developer' && <DeveloperInfoView onToast={onToast} />}
     </div>
   );
 }
